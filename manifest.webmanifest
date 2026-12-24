@@ -1,0 +1,9 @@
+{
+  "name": "Minha Jornada",
+  "short_name": "Jornada",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f6f8",
+  "theme_color": "#173b57",
+  "lang": "pt-BR"
+}

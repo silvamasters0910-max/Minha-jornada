@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173b57">
+<meta name="description" content="Calculadora pessoal de jornada de trabalho">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Minha Jornada</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#17212b;background:#f3f6f8}
+*{box-sizing:border-box}body{margin:0;padding:20px 16px 36px;max-width:560px;margin-inline:auto}
+header{padding:18px 4px 12px}h1{font-size:27px;margin:0 0 5px;color:#173b57}p{margin:0;color:#5b6872}
+main{background:white;border-radius:20px;padding:20px;box-shadow:0 5px 22px #16344a12}
+label{display:block;font-size:14px;font-weight:650;margin:15px 0 6px}
+input{width:100%;font:inherit;font-size:20px;padding:13px;border:1px solid #cbd5dc;border-radius:12px;background:#fff;color:#17212b}
+.result{margin-top:18px;padding:17px;border-radius:15px;background:#edf3f7}
+.result small{display:block;color:#536575;font-weight:700;letter-spacing:.04em}
+.result strong{display:block;font-size:36px;color:#173b57;margin-top:3px;font-variant-numeric:tabular-nums}
+.result.extra strong{color:#276749}
+.note{font-size:12px;line-height:1.45;color:#64727c;margin-top:14px}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:12px;background:#173b57;color:white;font:inherit;font-weight:700}
+footer{font-size:12px;color:#687781;text-align:center;margin-top:16px}
+.error{color:#b42318;font-size:13px;margin-top:12px;display:none}
+</style>
+</head>
+<body>
+<header><h1>Minha Jornada</h1><p>Calcule seu horário de saída.</p></header>
+<main>
+<label for="entrada">Horário de entrada</label>
+<input id="entrada" type="time" value="07:33">
+<label for="jornada">Jornada diária</label>
+<input id="jornada" type="time" value="08:24">
+<label for="intervalo">Intervalo</label>
+<input id="intervalo" type="time" value="01:00">
+<label for="extra">Excedente máximo</label>
+<input id="extra" type="time" value="01:37">
+<div class="result"><small>SAÍDA SEM EXCEDENTE</small><strong id="saidaBase">16:57</strong></div>
+<div class="result extra"><small>SAÍDA COM EXCEDENTE MÁXIMO</small><strong id="saidaExtra">18:34</strong></div>
+<div class="error" id="erro">Preencha todos os horários para calcular.</div>
+<p class="note">O cálculo considera que o intervalo não integra a jornada trabalhada. Os horários informados ficam salvos neste aparelho.</p>
+<button id="restaurar" type="button">Restaurar horários padrão</button>
+</main>
+<footer>Minha Jornada • Calculadora pessoal</footer>
+<script>
+const ids=['entrada','jornada','intervalo','extra'];
+const el=id=>document.getElementById(id);
+function minutos(v){if(!/^\\d{2}:\\d{2}$/.test(v))return null;const [h,m]=v.split(':').map(Number);return h<24&&m<60?h*60+m:null}
+function formatar(n){n=((n%1440)+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function calcular(){
+ const vals=ids.map(id=>minutos(el(id).value));
+ const erro=vals.some(v=>v===null);
+ el('erro').style.display=erro?'block':'none';
+ if(erro)return;
+ const [entrada,jornada,intervalo,extra]=vals;
+ el('saidaBase').textContent=formatar(entrada+jornada+intervalo);
+ el('saidaExtra').textContent=formatar(entrada+jornada+intervalo+extra);
+ ids.forEach(id=>{try{localStorage.setItem('jornada_'+id,el(id).value)}catch(e){}});
+}
+ids.forEach(id=>{
+ try{const saved=localStorage.getItem('jornada_'+id);if(saved)el(id).value=saved}catch(e){}
+ el(id).addEventListener('input',calcular);
+});
+el('restaurar').addEventListener('click',()=>{
+ ['07:33','08:24','01:00','01:37'].forEach((v,i)=>el(ids[i]).value=v);
+ calcular();
+});
+calcular();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
