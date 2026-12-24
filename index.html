@@ -200,6 +200,7 @@ const $ = id => document.getElementById(id);
 const CHAVE = "minhaJornada_registros_v1";
 const DURACAO_TESTE_DIAS = 7;
 const MILISSEGUNDOS_DIA = 24 * 60 * 60 * 1000;
+const DURACAO_ALARME_MS = 2 * 60 * 1000;
 
 const firebaseConfig = {
 apiKey: "AIzaSyC8FYUER0P2aGvXk1Vo6NstlU3tf5x3e5k",
@@ -225,6 +226,7 @@ let ultimoAviso = "";
 
 let contextoAudio = null;
 let intervaloAlarme = null;
+let timeoutAlarme = null;
 let alarmeAtivo = false;
 
 function hojeLocal(){
@@ -485,7 +487,8 @@ corpo.appendChild(tr);
 });
 }
 
-/* Alarme sonoro recorrente */
+/* Alarme sonoro recorrente com duração máxima de 2 minutos */
+
 async function prepararAudio(){
 const AudioContext=window.AudioContext||window.webkitAudioContext;
 
@@ -535,14 +538,20 @@ await prepararAudio();
 if(alarmeAtivo)return;
 
 alarmeAtivo=true;
+
 emitirPulso();
 
 intervaloAlarme=setInterval(()=>{
 emitirPulso();
 },1200);
 
+timeoutAlarme=setTimeout(()=>{
+pararAlarme("Alarme sonoro encerrado automaticamente após 2 minutos.");
+},DURACAO_ALARME_MS);
+
 $("statusAviso").textContent=
-"Alarme sonoro ativo. Use Parar alarme sonoro para interromper.";
+"Alarme sonoro ativo por até 2 minutos. Clique em Parar alarme sonoro para interromper antes.";
+
 }catch(erro){
 $("statusAviso").textContent=
 "Não foi possível iniciar o som. Toque em Testar alarme sonoro para liberar o áudio.";
@@ -550,10 +559,15 @@ console.error(erro);
 }
 }
 
-function pararAlarme(){
+function pararAlarme(mensagem){
 if(intervaloAlarme){
 clearInterval(intervaloAlarme);
 intervaloAlarme=null;
+}
+
+if(timeoutAlarme){
+clearTimeout(timeoutAlarme);
+timeoutAlarme=null;
 }
 
 alarmeAtivo=false;
@@ -562,25 +576,18 @@ if(contextoAudio && contextoAudio.state==="running"){
 contextoAudio.suspend().catch(console.error);
 }
 
-$("statusAviso").textContent="Alarme sonoro interrompido.";
+$("statusAviso").textContent=
+mensagem || "Alarme sonoro interrompido.";
 }
 
 async function testarSom(){
 try{
-await prepararAudio();
+await iniciarAlarme();
 
-if(contextoAudio.state==="suspended"){
-await contextoAudio.resume();
-}
-
-if(!alarmeAtivo){
-alarmeAtivo=true;
-emitirPulso();
-intervaloAlarme=setInterval(emitirPulso,1200);
-}
-
+if(alarmeAtivo){
 $("statusAviso").textContent=
-"Teste sonoro iniciado. Clique em Parar alarme sonoro para encerrar.";
+"Teste sonoro iniciado. O som tocará por até 2 minutos ou até você clicar em Parar alarme sonoro.";
+}
 }catch(erro){
 $("statusAviso").textContent=erro.message;
 }
@@ -945,7 +952,7 @@ atualizarResumo();
 $("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
 $("testarSom").addEventListener("click",testarSom);
-$("pararSom").addEventListener("click",pararAlarme);
+$("pararSom").addEventListener("click",()=>pararAlarme());
 $("testarPush").addEventListener("click",testarPush);
 $("exportar").addEventListener("click",exportarCSV);
 
