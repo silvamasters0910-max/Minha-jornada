@@ -657,11 +657,13 @@ $("data").addEventListener("change", () => {
 });
 
 $("registrar").addEventListener("click", () => {
-  $("saidaReal").value =
-    new Date().toTimeString().slice(0, 5);
+  if (!$("saidaReal").value) {
+    $("saidaReal").value =
+      new Date().toTimeString().slice(0, 5);
+  }
+
   registrarSaida();
 });
-
 $("ativarAviso").addEventListener("click", ativarAviso);
 $("exportar").addEventListener("click", exportarCSV);
 
