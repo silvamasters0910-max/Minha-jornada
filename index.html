@@ -92,6 +92,7 @@ body{padding:10px}
 <p class="small">
 O saldo considera os registros anteriores à data selecionada.
 Saldo negativo aumenta o tempo de trabalho; saldo positivo antecipa a saída.
+Dias sem registro não alteram o saldo.
 </p>
 
 <button class="secondary" id="ativarAviso">
@@ -130,8 +131,13 @@ Nenhuma saída registrada para esta data.
 <h2>Resumo semanal</h2>
 
 <div class="stat">
-Horas extras acumuladas na semana
+Horas extras positivas na semana
 <strong id="totalSemanal">00h00</strong>
+</div>
+
+<div class="stat">
+Saldo líquido da semana
+<strong id="saldoSemanal">00h00</strong>
 </div>
 
 <div class="stat">
@@ -154,11 +160,12 @@ Dia mais próximo de 10 horas trabalhadas
 <th>Saída</th>
 <th>Trabalhadas</th>
 <th>Extras</th>
-<th>Saldo</th>
+<th>Saldo do dia</th>
+<th>Saldo acumulado</th>
 </tr>
 </thead>
 <tbody id="historico">
-<tr><td colspan="6">Nenhum registro.</td></tr>
+<tr><td colspan="7">Nenhum registro.</td></tr>
 </tbody>
 </table>
 </div>
@@ -313,6 +320,7 @@ function registroValido(r){
 return r &&
 typeof r==="object" &&
 typeof r.data==="string" &&
+/^\d{4}-\d{2}-\d{2}$/.test(r.data) &&
 typeof r.entrada==="string" &&
 typeof r.saida==="string" &&
 Number.isFinite(Number(r.jornada)) &&
@@ -322,11 +330,15 @@ Number.isFinite(Number(r.extras));
 }
 
 /*
-O saldo de cada dia é calculado pela diferença entre
-as horas efetivamente trabalhadas e a jornada contratada.
+Cada dia registrado gera um saldo:
+horas efetivamente trabalhadas - jornada diária.
 
-Dia sem registro não gera saldo.
-Assim, folgas e dias não trabalhados não criam débito.
+Saldo negativo representa débito.
+Saldo positivo representa crédito.
+
+Dias sem registro não geram saldo.
+Os registros antigos são aproveitados sem apagar ou migrar
+os dados já armazenados.
 */
 
 function saldoDoRegistro(registro){
@@ -334,8 +346,8 @@ return Number(registro.trabalhadas)-Number(registro.jornada);
 }
 
 /*
-Soma os saldos dos registros anteriores à data selecionada.
-O registro do próprio dia não entra nessa conta.
+Calcula o saldo anterior à data selecionada.
+O registro do próprio dia não entra no saldo anterior.
 */
 
 function obterSaldoAnterior(data){
@@ -349,6 +361,22 @@ return Object.values(registros)
 .reduce((total,r)=>total+saldoDoRegistro(r),0);
 }
 
+/*
+Calcula o saldo acumulado até determinada data,
+incluindo o próprio dia quando solicitado.
+*/
+
+function obterSaldoAteData(data,incluirDia=true){
+if(!data)return 0;
+
+const registros=carregarRegistros();
+
+return Object.values(registros)
+.filter(registroValido)
+.filter(r=>incluirDia?r.data<=data:r.data<data)
+.reduce((total,r)=>total+saldoDoRegistro(r),0);
+}
+
 function calcular(){
 const entrada=minutos($("entrada").value);
 const jornada=minutos($("jornada").value);
@@ -357,6 +385,11 @@ const extra=minutos($("extra").value);
 const data=$("data").value;
 
 const saldoAnterior=obterSaldoAnterior(data);
+
+/*
+Crédito positivo antecipa a saída.
+Débito negativo prorroga a saída.
+*/
 
 const normal=entrada+jornada+intervalo-saldoAnterior;
 const maxima=normal+extra;
@@ -399,6 +432,11 @@ alert("Confira os horários informados.");
 return;
 }
 
+if(dados.jornada<=0){
+alert("Informe uma jornada diária válida.");
+return;
+}
+
 let trabalhadas=minutos(saida)-minutos(dados.entrada)-dados.intervalo;
 
 if(trabalhadas<0){
@@ -435,7 +473,6 @@ alert("Não foi possível salvar o registro. Verifique o espaço disponível no 
 return;
 }
 
-/* Interrompe imediatamente o alarme após salvar. */
 pararAlarme("Saída registrada. Alarme sonoro interrompido.");
 
 mostrarRegistro();
@@ -446,7 +483,9 @@ $("saidaReal").value="";
 
 alert(
 "Saída registrada com sucesso.\n"+
-"Saldo deste dia: "+duracaoAssinada(saldoDia)
+"Saldo deste dia: "+duracaoAssinada(saldoDia)+"\n"+
+"Saldo acumulado até esta data: "+
+duracaoAssinada(obterSaldoAteData(dados.data,true))
 );
 }
 
@@ -464,12 +503,16 @@ return;
 
 $("resultadoRegistro").textContent="";
 
+const saldoDia=saldoDoRegistro(registro);
+const saldoAcumulado=obterSaldoAteData(data,true);
+
 const campos=[
 ["Entrada: ",registro.entrada],
 ["Saída real: ",registro.saida],
 ["Horas trabalhadas: ",duracao(registro.trabalhadas)],
-["Horas extras: ",duracao(registro.extras)],
-["Saldo do dia: ",duracaoAssinada(saldoDoRegistro(registro))]
+["Horas extras positivas: ",duracao(registro.extras)],
+["Saldo do dia: ",duracaoAssinada(saldoDia)],
+["Saldo acumulado após este dia: ",duracaoAssinada(saldoAcumulado)]
 ];
 
 campos.forEach(([rotulo,valor])=>{
@@ -534,6 +577,7 @@ $("periodoSemana").textContent=
 `Período: ${inicioStr.split("-").reverse().join("/")} a ${fimStr.split("-").reverse().join("/")}`;
 
 let totalExtras=0;
+let saldoLiquidoSemana=0;
 let maisProximo=null;
 let menorDistancia=Infinity;
 
@@ -543,7 +587,10 @@ const linhas=Object.values(registros)
 
 for(const r of linhas){
 if(r.data>=inicioStr && r.data<=fimStr){
-totalExtras+=Number(r.extras);
+totalExtras+=Math.max(0,Number(r.extras));
+
+const saldoDia=saldoDoRegistro(r);
+saldoLiquidoSemana+=saldoDia;
 
 const distancia=Math.abs(600-Number(r.trabalhadas));
 
@@ -555,6 +602,7 @@ maisProximo=r;
 }
 
 $("totalSemanal").textContent=duracao(totalExtras);
+$("saldoSemanal").textContent=duracaoAssinada(saldoLiquidoSemana);
 
 if(maisProximo){
 $("diaDezHoras").textContent=maisProximo.data.split("-").reverse().join("/");
@@ -571,12 +619,17 @@ const corpo=$("historico");
 corpo.innerHTML="";
 
 if(linhas.length===0){
-corpo.innerHTML='<tr><td colspan="6">Nenhum registro.</td></tr>';
+corpo.innerHTML='<tr><td colspan="7">Nenhum registro.</td></tr>';
 return;
 }
 
+let saldoAcumulado=0;
+
 linhas.forEach(r=>{
 const tr=document.createElement("tr");
+
+const saldoDia=saldoDoRegistro(r);
+saldoAcumulado+=saldoDia;
 
 [
 r.data.split("-").reverse().join("/"),
@@ -584,7 +637,8 @@ r.entrada,
 r.saida,
 duracao(r.trabalhadas),
 duracao(r.extras),
-duracaoAssinada(saldoDoRegistro(r))
+duracaoAssinada(saldoDia),
+duracaoAssinada(saldoAcumulado)
 ].forEach(valor=>{
 const td=document.createElement("td");
 td.textContent=valor;
@@ -751,6 +805,14 @@ const intervalo=minutos($("intervalo").value);
 
 if(!entrada || !/^\d{2}:\d{2}$/.test(entrada))return;
 
+const saldoAnterior=obterSaldoAnterior(dataEntrada);
+const saidaAjustada=horario(
+minutos(entrada)+jornada+intervalo-saldoAnterior
+);
+const horarioAlerta=horario(
+minutos(entrada)+jornada+intervalo-saldoAnterior-10
+);
+
 const referencia=doc(db,"devices",usuario.uid);
 const existente=await getDoc(referencia);
 const dadosExistentes=existente.exists()?existente.data():{};
@@ -764,6 +826,9 @@ entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
 entryDate:dataEntrada,
+balanceBeforeMinutes:saldoAnterior,
+adjustedExit:saidaAjustada,
+alertTime:horarioAlerta,
 enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
 updatedAt:new Date().toISOString()
@@ -872,22 +937,29 @@ const linhas=[
 "Entrada",
 "Saída",
 "Horas trabalhadas",
-"Horas extras",
-"Saldo do dia"
+"Horas extras positivas",
+"Saldo do dia",
+"Saldo acumulado após o dia"
 ]
 ];
+
+let saldoAcumulado=0;
 
 Object.values(registros)
 .filter(registroValido)
 .sort((a,b)=>a.data.localeCompare(b.data))
 .forEach(r=>{
+const saldoDia=saldoDoRegistro(r);
+saldoAcumulado+=saldoDia;
+
 linhas.push([
 r.data,
 r.entrada,
 r.saida,
 duracao(r.trabalhadas),
 duracao(r.extras),
-duracaoAssinada(saldoDoRegistro(r))
+duracaoAssinada(saldoDia),
+duracaoAssinada(saldoAcumulado)
 ]);
 });
 
