@@ -1,0 +1,13 @@
+
+{
+  "name": "minha-jornada",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "notify": "node send-notifications.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2"
+  }
+}
