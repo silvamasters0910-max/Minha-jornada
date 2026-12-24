@@ -135,6 +135,25 @@ Dia mais próximo de 10 horas trabalhadas
 </section>
 
 <section class="card">
+<h2>Plano de acesso</h2>
+<div class="stat">
+Plano atual
+<strong id="planoAtual">Plano de teste</strong>
+</div>
+<div class="stat">
+Situação
+<strong id="statusPlano">Aguardando inicialização</strong>
+</div>
+<div class="stat">
+Período de teste
+<strong id="periodoTeste">7 dias gratuitos</strong>
+</div>
+<p class="small" id="detalhePlano">
+O plano de teste não realiza cobranças nesta etapa.
+</p>
+</section>
+
+<section class="card">
 <h2>Sobre os registros</h2>
 <p class="small">
 O histórico diário fica armazenado no navegador deste aparelho.
@@ -155,7 +174,7 @@ import { getAuth, signInAnonymously } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 import {
-getFirestore, doc, setDoc
+getFirestore, doc, setDoc, getDoc
 } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -167,6 +186,8 @@ getMessaging, getToken, isSupported, onMessage
 const $ = id => document.getElementById(id);
 
 const CHAVE = "minhaJornada_registros_v1";
+const DURACAO_TESTE_DIAS = 7;
+const MILISSEGUNDOS_DIA = 24 * 60 * 60 * 1000;
 
 const firebaseConfig = {
 apiKey: "AIzaSyC8FYUER0P2aGvXk1Vo6NstlU3tf5x3e5k",
@@ -177,13 +198,9 @@ messagingSenderId: "562176346895",
 appId: "1:562176346895:web:22025613609424deac0c7a"
 };
 
-/*
-IMPORTANTE:
-Inserir aqui a CHAVE PÚBLICA VAPID do Firebase.
-Nunca inserir a chave privada VAPID ou a chave privada
-da conta de serviço neste arquivo.
-*/
-const VAPID_KEY = "BLyUgvJbsmAz7y_jlzgewFETj6HWM2DDTmjLavt1sOIj1OZltWsT9LpzrUNKDWdHBViMDSQdWHuF8BojkT1KOl4";
+const VAPID_KEY =
+"BLyUgvJbsmAz7y_jlzgewFETj6HWM2DDTmjLavt1sOIj1OZltWsT9LpzrUNKDWdHBViMDSQdWHuF8BojkT1KOl4";
+
 let appFirebase = null;
 let auth = null;
 let db = null;
@@ -193,6 +210,7 @@ let registroSW = null;
 let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
+let sincronizacaoDisponivel = false;
 
 function hojeLocal(){
 const d = new Date();
@@ -200,8 +218,9 @@ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.
 }
 
 function minutos(hora){
-if(!hora || !hora.includes(":")) return 0;
+if(!hora || !/^\d{2}:\d{2}$/.test(hora)) return 0;
 const [h,m] = hora.split(":").map(Number);
+if(h>23 || m>59) return 0;
 return h*60+m;
 }
 
@@ -212,6 +231,7 @@ String(total%60).padStart(2,"0");
 }
 
 function duracao(total){
+total=Math.max(0,Math.floor(Number(total)||0));
 const h=Math.floor(total/60);
 const m=total%60;
 return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
@@ -219,7 +239,9 @@ return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
 
 function carregarRegistros(){
 try{
-return JSON.parse(localStorage.getItem(CHAVE))||{};
+const dados=JSON.parse(localStorage.getItem(CHAVE));
+return dados && typeof dados==="object" && !Array.isArray(dados)
+? dados : {};
 }catch{
 return {};
 }
@@ -254,20 +276,48 @@ intervalo:minutos($("intervalo").value)
 };
 }
 
+function registroValido(r){
+return r &&
+typeof r==="object" &&
+typeof r.data==="string" &&
+typeof r.entrada==="string" &&
+typeof r.saida==="string" &&
+Number.isFinite(Number(r.jornada)) &&
+Number.isFinite(Number(r.intervalo)) &&
+Number.isFinite(Number(r.trabalhadas)) &&
+Number.isFinite(Number(r.extras));
+}
+
 function registrarSaida(){
 const dados=obterDadosDia();
 const saida=$("saidaReal").value;
 
-if(!dados.data||!dados.entrada||!saida){
+if(!dados.data || !dados.entrada || !saida){
 alert("Preencha a data, a entrada e a saída real.");
 return;
 }
 
+if(!/^\d{4}-\d{2}-\d{2}$/.test(dados.data)){
+alert("Data inválida.");
+return;
+}
+
+if(!/^\d{2}:\d{2}$/.test(dados.entrada) ||
+!/^\d{2}:\d{2}$/.test(saida)){
+alert("Confira os horários informados.");
+return;
+}
+
 let trabalhadas=minutos(saida)-minutos(dados.entrada)-dados.intervalo;
+
 if(trabalhadas<0) trabalhadas+=1440;
 
-const extras=Math.max(0,trabalhadas-dados.jornada);
+if(trabalhadas<=0 || trabalhadas>1440){
+alert("A duração calculada é inválida. Confira os horários e o intervalo.");
+return;
+}
 
+const extras=Math.max(0,trabalhadas-dados.jornada);
 const registros=carregarRegistros();
 
 registros[dados.data]={
@@ -283,6 +333,7 @@ extras
 salvarRegistros(registros);
 mostrarRegistro();
 atualizarResumo();
+
 alert("Saída registrada com sucesso.");
 }
 
@@ -291,7 +342,8 @@ const registros=carregarRegistros();
 const data=$("data").value;
 const registro=registros[data];
 
-if(!registro){
+if(!registro || !registroValido(registro)){
+$("saidaReal").value="";
 $("resultadoRegistro").textContent="Nenhuma saída registrada para esta data.";
 return;
 }
@@ -303,6 +355,23 @@ $("resultadoRegistro").innerHTML=
 `Saída real: <strong>${registro.saida}</strong><br>`+
 `Horas trabalhadas: <strong>${duracao(registro.trabalhadas)}</strong><br>`+
 `Horas extras: <strong>${duracao(registro.extras)}</strong>`;
+}
+
+function carregarConfiguracaoDoDia(){
+const registros=carregarRegistros();
+const registro=registros[$("data").value];
+
+if(registro && registroValido(registro)){
+$("entrada").value=registro.entrada;
+$("jornada").value=horario(registro.jornada);
+$("intervalo").value=horario(registro.intervalo);
+$("saidaReal").value=registro.saida;
+}else{
+$("saidaReal").value="";
+}
+
+calcular();
+mostrarRegistro();
 }
 
 function inicioSemana(dataString){
@@ -337,12 +406,14 @@ let totalExtras=0;
 let maisProximo=null;
 let menorDistancia=Infinity;
 
-const linhas=Object.values(registros).sort((a,b)=>a.data.localeCompare(b.data));
+const linhas=Object.values(registros)
+.filter(registroValido)
+.sort((a,b)=>a.data.localeCompare(b.data));
 
 for(const r of linhas){
-if(r.data>=inicioStr&&r.data<=fimStr){
-totalExtras+=r.extras;
-const distancia=Math.abs(600-r.trabalhadas);
+if(r.data>=inicioStr && r.data<=fimStr){
+totalExtras+=Number(r.extras);
+const distancia=Math.abs(600-Number(r.trabalhadas));
 if(distancia<menorDistancia){
 menorDistancia=distancia;
 maisProximo=r;
@@ -362,16 +433,16 @@ $("detalheDezHoras").textContent="";
 }
 
 const corpo=$("historico");
+corpo.innerHTML="";
 
 if(linhas.length===0){
 corpo.innerHTML='<tr><td colspan="5">Nenhum registro.</td></tr>';
 return;
 }
 
-corpo.innerHTML="";
-
 linhas.forEach(r=>{
 const tr=document.createElement("tr");
+
 [
 r.data.split("-").reverse().join("/"),
 r.entrada,
@@ -383,6 +454,7 @@ const td=document.createElement("td");
 td.textContent=valor;
 tr.appendChild(td);
 });
+
 corpo.appendChild(tr);
 });
 }
@@ -391,14 +463,17 @@ function tocarAlerta(){
 try{
 const AudioContext=window.AudioContext||window.webkitAudioContext;
 if(!AudioContext)return;
+
 const contexto=new AudioContext();
 const oscilador=contexto.createOscillator();
 const volume=contexto.createGain();
+
 oscilador.connect(volume);
 volume.connect(contexto.destination);
 oscilador.frequency.value=880;
 volume.gain.value=0.2;
 oscilador.start();
+
 setTimeout(()=>{
 oscilador.stop();
 contexto.close();
@@ -408,43 +483,151 @@ console.log("Não foi possível emitir o som.",erro);
 }
 }
 
+function calcularDataAlerta(data,entrada,jornada,intervalo){
+const [ano,mes,dia]=data.split("-").map(Number);
+const alvo=new Date(ano,mes-1,dia);
+alvo.setHours(0,0,0,0);
+alvo.setMinutes(
+minutos(entrada)+jornada+intervalo-10
+);
+return alvo;
+}
+
 function verificarAlerta(){
 if(!avisoAtivo)return;
 
 const data=$("data").value;
 if(data!==hojeLocal())return;
 
-const alvo=minutos($("entrada").value)+
-minutos($("jornada").value)+
-minutos($("intervalo").value)-10;
+const alvo=calcularDataAlerta(
+data,
+$("entrada").value,
+minutos($("jornada").value),
+minutos($("intervalo").value)
+);
 
 const agora=new Date();
-const agoraMinutos=agora.getHours()*60+agora.getMinutes();
-const chave=`${data}-${alvo}`;
+const diferenca=agora.getTime()-alvo.getTime();
+const chave=`${data}-${alvo.getTime()}`;
 
-if(agoraMinutos===alvo&&ultimoAviso!==chave){
+if(diferenca>=0 && diferenca<60000 && ultimoAviso!==chave){
 ultimoAviso=chave;
+
 if(Notification.permission==="granted"){
 new Notification("Minha Jornada",{
 body:"Faltam 10 minutos para completar sua jornada."
 });
 }
+
 tocarAlerta();
 $("statusAviso").textContent="Aviso de conclusão da jornada emitido.";
 }
 }
 
 async function salvarConfiguracaoPush(){
-if(!usuario||!tokenPush||!db)return;
+if(!usuario || !tokenPush || !db)return;
+if($("data").value!==hojeLocal())return;
+
+const entrada=$("entrada").value;
+const jornada=minutos($("jornada").value);
+const intervalo=minutos($("intervalo").value);
 
 await setDoc(doc(db,"devices",usuario.uid),{
 token:tokenPush,
-entry:$("entrada").value,
-jornadaMinutes:minutos($("jornada").value),
-intervalMinutes:minutos($("intervalo").value),
+entry:entrada,
+jornadaMinutes:jornada,
+intervalMinutes:intervalo,
+entryDate:hojeLocal(),
 enabled:true,
-timezone:"America/Sao_Paulo"
+timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
+updatedAt:new Date().toISOString()
 },{merge:true});
+}
+
+function atualizarTelaPlano(inicio,fim){
+const agora=Date.now();
+const restante=Math.max(0,fim-agora);
+const dias=Math.ceil(restante/MILISSEGUNDOS_DIA);
+
+$("planoAtual").textContent="Plano de teste";
+
+if(agora<fim){
+$("statusPlano").textContent="Teste ativo";
+$("periodoTeste").textContent=
+`${dias} dia(s) restante(s)`;
+$("detalhePlano").textContent=
+`Teste iniciado em ${new Date(inicio).toLocaleDateString("pt-BR")}. Término previsto: ${new Date(fim).toLocaleDateString("pt-BR")}. Não há cobrança nesta etapa.`;
+}else{
+$("statusPlano").textContent="Período de teste encerrado";
+$("periodoTeste").textContent="7 dias concluídos";
+$("detalhePlano").textContent=
+"O acesso não será bloqueado nesta etapa. A contratação e a cobrança ainda não estão implementadas.";
+}
+}
+
+async function inicializarPlanoTeste(){
+if(!usuario || !db)return;
+
+const referencia=doc(db,"devices",usuario.uid);
+const resultado=await getDoc(referencia);
+
+let dados=resultado.exists()?resultado.data():{};
+let inicio=Number(dados.trialStartedAt);
+let fim=Number(dados.trialEndsAt);
+
+if(!Number.isFinite(inicio) || inicio<=0 ||
+!Number.isFinite(fim) || fim<=inicio){
+
+inicio=Date.now();
+fim=inicio+(DURACAO_TESTE_DIAS*MILISSEGUNDOS_DIA);
+
+await setDoc(referencia,{
+plan:"teste",
+planStatus:"trial",
+trialDays:DURACAO_TESTE_DIAS,
+trialStartedAt:inicio,
+trialEndsAt:fim,
+createdAt:new Date().toISOString()
+},{merge:true});
+}
+
+atualizarTelaPlano(inicio,fim);
+}
+
+function exportarCSV(){
+const registros=carregarRegistros();
+const linhas=[["Data","Entrada","Saída","Horas trabalhadas","Horas extras"]];
+
+Object.values(registros)
+.filter(registroValido)
+.sort((a,b)=>a.data.localeCompare(b.data))
+.forEach(r=>{
+linhas.push([
+r.data,
+r.entrada,
+r.saida,
+duracao(r.trabalhadas),
+duracao(r.extras)
+]);
+});
+
+const csv=linhas.map(l=>
+l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")
+).join("\n");
+
+const arquivo=new Blob(["\uFEFF"+csv],{
+type:"text/csv;charset=utf-8;"
+});
+
+const url=URL.createObjectURL(arquivo);
+const link=document.createElement("a");
+link.href=url;
+link.download="minha-jornada.csv";
+document.body.appendChild(link);
+link.click();
+link.remove();
+
+setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 async function ativarAviso(){
@@ -453,12 +636,12 @@ if(!("Notification" in window)){
 throw new Error("Este navegador não oferece suporte a notificações.");
 }
 
-if(VAPID_KEY.includes("INSERIR_CHAVE")){
-throw new Error("A chave pública VAPID ainda não foi configurada.");
+if(!VAPID_KEY || VAPID_KEY.includes("INSERIR_CHAVE")){
+throw new Error("A chave pública VAPID não está configurada.");
 }
 
-if(!usuario||!messaging||!registroSW){
-throw new Error("Não foi possível inicializar o Firebase. Verifique a conexão.");
+if(!usuario || !messaging || !registroSW){
+throw new Error("Firebase ainda não está disponível. Recarregue o aplicativo e tente novamente.");
 }
 
 const permissao=await Notification.requestPermission();
@@ -489,32 +672,6 @@ console.error("Erro ao ativar notificações:",erro);
 }
 }
 
-function exportarCSV(){
-const registros=carregarRegistros();
-const linhas=[["Data","Entrada","Saída","Horas trabalhadas","Horas extras"]];
-
-Object.values(registros)
-.sort((a,b)=>a.data.localeCompare(b.data))
-.forEach(r=>{
-linhas.push([
-r.data,r.entrada,r.saida,
-duracao(r.trabalhadas),duracao(r.extras)
-]);
-});
-
-const csv=linhas.map(l=>
-l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")
-).join("\n");
-
-const arquivo=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
-const url=URL.createObjectURL(arquivo);
-const link=document.createElement("a");
-link.href=url;
-link.download="minha-jornada.csv";
-link.click();
-URL.revokeObjectURL(url);
-}
-
 async function iniciarFirebase(){
 try{
 appFirebase=initializeApp(firebaseConfig);
@@ -524,22 +681,45 @@ db=getFirestore(appFirebase);
 const credencial=await signInAnonymously(auth);
 usuario=credencial.user;
 
-registroSW=await navigator.serviceWorker.register("./sw.js");
+sincronizacaoDisponivel=true;
 
-if(await isSupported()){
+try{
+registroSW=await navigator.serviceWorker.register("./sw.js");
+}catch(erroSW){
+console.error("Falha ao registrar Service Worker:",erroSW);
+$("statusAviso").textContent=
+"Firebase conectado, mas o registro das notificações falhou.";
+}
+
+try{
+await inicializarPlanoTeste();
+}catch(erroPlano){
+console.error("Falha ao inicializar plano de teste:",erroPlano);
+$("detalhePlano").textContent=
+"Não foi possível consultar o plano de teste no Firebase.";
+}
+
+if(registroSW && await isSupported()){
 messaging=getMessaging(appFirebase);
 
 onMessage(messaging,payload=>{
 const titulo=payload.notification?.title||"Minha Jornada";
 const corpo=payload.notification?.body||"Aviso de jornada.";
+
 $("statusAviso").textContent=`${titulo}: ${corpo}`;
 tocarAlerta();
 });
 }
+
 }catch(erro){
+sincronizacaoDisponivel=false;
 console.error("Falha na inicialização Firebase:",erro);
+
 $("statusAviso").textContent=
-"Não foi possível conectar ao Firebase. Os cálculos e registros locais continuam disponíveis.";
+"Firebase indisponível. Os cálculos e registros locais continuam disponíveis.";
+
+$("detalhePlano").textContent=
+"Não foi possível iniciar o plano de teste. Verifique a conexão com o Firebase.";
 }
 }
 
@@ -552,12 +732,15 @@ $("extra").addEventListener("input",calcular);
 
 ["entrada","jornada","intervalo"].forEach(id=>{
 $(id).addEventListener("change",()=>{
-salvarConfiguracaoPush().catch(console.error);
+calcular();
+salvarConfiguracaoPush().catch(erro=>{
+console.error("Erro ao salvar configuração push:",erro);
+});
 });
 });
 
 $("data").addEventListener("change",()=>{
-mostrarRegistro();
+carregarConfiguracaoDoDia();
 atualizarResumo();
 });
 
