@@ -21,7 +21,7 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-/* Cache atualizado para a nova versão */
+/* Cache atualizado para forçar a renovação dos arquivos */
 const CACHE = "minha-jornada-v5";
 
 const FILES = [
@@ -97,7 +97,6 @@ self.addEventListener("fetch", event => {
         })
         .catch(async () => {
           const cache = await caches.open(CACHE);
-
           return await cache.match(request) ||
             await cache.match("./index.html") ||
             new Response(
