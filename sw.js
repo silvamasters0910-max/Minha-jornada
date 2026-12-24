@@ -1,7 +1,6 @@
 
 "use strict";
 
-/* Firebase Cloud Messaging */
 importScripts(
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"
 );
@@ -21,7 +20,6 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-/* Cache atualizado para forçar a renovação dos arquivos */
 const CACHE = "minha-jornada-v5";
 
 const FILES = [
@@ -30,7 +28,6 @@ const FILES = [
   "./manifest.webmanifest"
 ];
 
-/* Instalação */
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
@@ -43,7 +40,6 @@ self.addEventListener("install", event => {
   );
 });
 
-/* Ativação e limpeza somente dos caches desta aplicação */
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
@@ -59,7 +55,6 @@ self.addEventListener("activate", event => {
   );
 });
 
-/* Atualização de páginas e arquivos */
 self.addEventListener("fetch", event => {
   const request = event.request;
 
@@ -67,7 +62,6 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  /* Não interceptar outros domínios */
   if (url.origin !== self.location.origin) return;
 
   const isPage =
@@ -75,10 +69,6 @@ self.addEventListener("fetch", event => {
     request.destination === "document" ||
     url.pathname.endsWith("/index.html");
 
-  /*
-    HTML: primeiro tenta buscar a versão atualizada.
-    Se estiver sem internet, utiliza o cache.
-  */
   if (isPage) {
     event.respondWith(
       fetch(request)
@@ -97,6 +87,7 @@ self.addEventListener("fetch", event => {
         })
         .catch(async () => {
           const cache = await caches.open(CACHE);
+
           return await cache.match(request) ||
             await cache.match("./index.html") ||
             new Response(
@@ -114,10 +105,6 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  /*
-    Arquivos estáticos: cache primeiro.
-    Caso não existam no cache, busca na rede.
-  */
   event.respondWith(
     caches.match(request)
       .then(cached => {
@@ -140,7 +127,6 @@ self.addEventListener("fetch", event => {
   );
 });
 
-/* Notificações recebidas com o aplicativo em segundo plano */
 messaging.onBackgroundMessage(payload => {
   const dados = payload.data || {};
 
@@ -172,7 +158,6 @@ messaging.onBackgroundMessage(payload => {
   });
 });
 
-/* Clique na notificação */
 self.addEventListener("notificationclick", event => {
   event.notification.close();
 
@@ -189,7 +174,6 @@ self.addEventListener("notificationclick", event => {
           self.registration.scope
         );
 
-        /* Impede abertura de endereços externos */
         if (destino.origin !== self.location.origin) {
           destino = new URL("./", self.registration.scope);
         }
