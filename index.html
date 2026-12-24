@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -5,176 +6,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#173b57">
 <title>Minha Jornada</title>
+<link rel="manifest" href="./manifest.webmanifest">
 
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  padding: 16px;
-  font-family: Arial, sans-serif;
-  background: #f1f4f7;
-  color: #243442;
-}
-
-.container {
-  max-width: 650px;
-  margin: auto;
-}
-
-header {
-  background: #173b57;
-  color: white;
-  padding: 22px;
-  border-radius: 14px;
-  margin-bottom: 16px;
-}
-
-header h1 {
-  margin: 0 0 6px;
-  font-size: 25px;
-}
-
-header p {
-  margin: 0;
-  opacity: .9;
-}
-
-.card {
-  background: white;
-  padding: 18px;
-  margin-bottom: 16px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px #0000000d;
-}
-
-h2 {
-  font-size: 18px;
-  margin: 0 0 16px;
-  color: #173b57;
-}
-
-label {
-  display: block;
-  font-size: 14px;
-  font-weight: bold;
-  margin: 12px 0 6px;
-}
-
-input {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #cbd5df;
-  border-radius: 8px;
-  font-size: 16px;
-  background: white;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.result {
-  background: #edf4f8;
-  padding: 14px;
-  border-radius: 9px;
-  margin-top: 12px;
-}
-
-.result p {
-  margin: 6px 0;
-}
-
-.big {
-  font-size: 25px;
-  font-weight: bold;
-  color: #173b57;
-}
-
-button {
-  width: 100%;
-  border: 0;
-  border-radius: 9px;
-  padding: 14px;
-  font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
-  margin-top: 12px;
-}
-
-.primary {
-  background: #176b49;
-  color: white;
-}
-
-.secondary {
-  background: #e5edf3;
-  color: #173b57;
-}
-
-.danger {
-  background: #f8e8e8;
-  color: #a12626;
-  padding: 8px;
-  font-size: 12px;
-}
-
-.status {
-  padding: 12px;
-  border-radius: 8px;
-  background: #edf4f8;
-  margin-top: 12px;
-  font-size: 14px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  margin-top: 10px;
-}
-
-th, td {
-  text-align: left;
-  padding: 9px 5px;
-  border-bottom: 1px solid #e4e9ed;
-}
-
-th {
-  color: #526575;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.stat {
-  background: #edf4f8;
-  padding: 13px;
-  border-radius: 9px;
-  margin: 9px 0;
-}
-
-.stat strong {
-  display: block;
-  font-size: 21px;
-  margin-top: 5px;
-  color: #173b57;
-}
-
-.small {
-  color: #687987;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-@media (max-width: 420px) {
-  body { padding: 10px; }
-  .grid { grid-template-columns: 1fr 1fr; }
-  .card { padding: 14px; }
-}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:Arial,sans-serif;background:#f1f4f7;color:#243442}
+.container{max-width:650px;margin:auto}
+header{background:#173b57;color:white;padding:22px;border-radius:14px;margin-bottom:16px}
+header h1{margin:0 0 6px;font-size:25px}
+header p{margin:0;opacity:.9}
+.card{background:white;padding:18px;margin-bottom:16px;border-radius:12px;box-shadow:0 2px 8px #0000000d}
+h2{font-size:18px;margin:0 0 16px;color:#173b57}
+label{display:block;font-size:14px;font-weight:bold;margin:12px 0 6px}
+input{width:100%;padding:12px;border:1px solid #cbd5df;border-radius:8px;font-size:16px;background:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{background:#edf4f8;padding:14px;border-radius:9px;margin-top:12px}
+.result p{margin:6px 0}
+.big{font-size:25px;font-weight:bold;color:#173b57}
+button{width:100%;border:0;border-radius:9px;padding:14px;font-size:15px;font-weight:bold;cursor:pointer;margin-top:12px}
+.primary{background:#176b49;color:white}
+.secondary{background:#e5edf3;color:#173b57}
+.status{padding:12px;border-radius:8px;background:#edf4f8;margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e4e9ed}
+th{color:#526575}
+.table-wrap{overflow-x:auto}
+.stat{background:#edf4f8;padding:13px;border-radius:9px;margin:9px 0}
+.stat strong{display:block;font-size:21px;margin-top:5px;color:#173b57}
+.small{color:#687987;font-size:12px;line-height:1.5}
+@media(max-width:420px){body{padding:10px}.grid{grid-template-columns:1fr 1fr}.card{padding:14px}}
 </style>
 </head>
 
@@ -182,496 +42,536 @@ th {
 <div class="container">
 
 <header>
-  <h1>Minha Jornada</h1>
-  <p>Controle diário e semanal da jornada de trabalho</p>
+<h1>Minha Jornada</h1>
+<p>Controle diário e semanal da jornada de trabalho</p>
 </header>
 
 <section class="card">
-  <h2>Configuração da jornada</h2>
+<h2>Configuração da jornada</h2>
+<div class="grid">
+<div>
+<label for="data">Data</label>
+<input type="date" id="data">
+</div>
+<div>
+<label for="entrada">Horário de entrada</label>
+<input type="time" id="entrada" value="07:33">
+</div>
+<div>
+<label for="jornada">Jornada diária</label>
+<input type="time" id="jornada" value="08:24">
+</div>
+<div>
+<label for="intervalo">Intervalo</label>
+<input type="time" id="intervalo" value="01:00">
+</div>
+<div>
+<label for="extra">Limite adicional</label>
+<input type="time" id="extra" value="01:36">
+</div>
+</div>
 
-  <div class="grid">
-    <div>
-      <label for="data">Data</label>
-      <input type="date" id="data">
-    </div>
-    <div>
-      <label for="entrada">Horário de entrada</label>
-      <input type="time" id="entrada" value="07:33">
-    </div>
-    <div>
-      <label for="jornada">Jornada diária</label>
-      <input type="time" id="jornada" value="08:24">
-    </div>
-    <div>
-      <label for="intervalo">Intervalo</label>
-      <input type="time" id="intervalo" value="01:00">
-    </div>
-    <div>
-      <label for="extra">Limite adicional</label>
-      <input type="time" id="extra" value="01:36">
-    </div>
-  </div>
+<div class="result">
+<p>Saída prevista, sem horas extras</p>
+<div class="big" id="saidaNormal">16:57</div>
+<p>Saída prevista, com adicional máximo</p>
+<div class="big" id="saidaMaxima">18:33</div>
+<p>Alerta de 10 minutos antes</p>
+<div class="big" id="horarioAlerta">16:47</div>
+</div>
 
-  <div class="result">
-    <p>Saída prevista, sem horas extras</p>
-    <div class="big" id="saidaNormal">16:57</div>
-
-    <p>Saída prevista, com adicional máximo</p>
-    <div class="big" id="saidaMaxima">18:33</div>
-
-    <p>Alerta de 10 minutos antes</p>
-    <div class="big" id="horarioAlerta">16:47</div>
-  </div>
-
-  <button class="secondary" id="ativarAviso">
-    Ativar aviso sonoro e notificações
-  </button>
-
-  <div class="status" id="statusAviso">
-    Aviso ainda não ativado.
-  </div>
+<button class="secondary" id="ativarAviso">
+Ativar notificações no dispositivo
+</button>
+<div class="status" id="statusAviso">
+Notificações ainda não ativadas.
+</div>
 </section>
 
 <section class="card">
-  <h2>Registro da saída real</h2>
-
-  <p class="small">
-    Registre sua saída quando realmente deixar o trabalho.
-    O horário pode ser corrigido manualmente antes de salvar.
-  </p>
-
-  <label for="saidaReal">Horário real de saída</label>
-  <input type="time" id="saidaReal">
-
-  <button class="primary" id="registrar">
-    Registrar minha saída
-  </button>
-
-  <div class="status" id="resultadoRegistro">
-    Nenhuma saída registrada para esta data.
-  </div>
+<h2>Registro da saída real</h2>
+<p class="small">
+Informe o horário em que realmente saiu. O aplicativo não substituirá
+o horário digitado pelo horário atual.
+</p>
+<label for="saidaReal">Horário real de saída</label>
+<input type="time" id="saidaReal">
+<button class="primary" id="registrar">Registrar minha saída</button>
+<div class="status" id="resultadoRegistro">
+Nenhuma saída registrada para esta data.
+</div>
 </section>
 
 <section class="card">
-  <h2>Resumo semanal</h2>
-
-  <div class="stat">
-    Horas extras acumuladas na semana
-    <strong id="totalSemanal">00h00</strong>
-  </div>
-
-  <div class="stat">
-    Dia mais próximo de 10 horas trabalhadas
-    <strong id="diaDezHoras">Nenhum registro</strong>
-    <span class="small" id="detalheDezHoras"></span>
-  </div>
-
-  <p class="small" id="periodoSemana"></p>
+<h2>Resumo semanal</h2>
+<div class="stat">
+Horas extras acumuladas na semana
+<strong id="totalSemanal">00h00</strong>
+</div>
+<div class="stat">
+Dia mais próximo de 10 horas trabalhadas
+<strong id="diaDezHoras">Nenhum registro</strong>
+<span class="small" id="detalheDezHoras"></span>
+</div>
+<p class="small" id="periodoSemana"></p>
 </section>
 
 <section class="card">
-  <h2>Histórico diário</h2>
-
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Entrada</th>
-          <th>Saída</th>
-          <th>Trabalhadas</th>
-          <th>Extras</th>
-        </tr>
-      </thead>
-      <tbody id="historico">
-        <tr><td colspan="5">Nenhum registro.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <button class="secondary" id="exportar">
-    Exportar histórico CSV
-  </button>
+<h2>Histórico diário</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Data</th><th>Entrada</th><th>Saída</th>
+<th>Trabalhadas</th><th>Extras</th>
+</tr>
+</thead>
+<tbody id="historico">
+<tr><td colspan="5">Nenhum registro.</td></tr>
+</tbody>
+</table>
+</div>
+<button class="secondary" id="exportar">Exportar histórico CSV</button>
 </section>
 
 <section class="card">
-  <h2>Sobre os registros</h2>
-  <p class="small">
-    Os registros ficam salvos no navegador deste aparelho.
-    Limpar os dados do navegador pode apagar o histórico.
-    Recomenda-se exportar o CSV periodicamente.
-  </p>
+<h2>Sobre os registros</h2>
+<p class="small">
+O histórico diário fica armazenado no navegador deste aparelho.
+Limpar os dados do navegador pode apagar o histórico.
+Recomenda-se exportar o CSV periodicamente.
+</p>
 </section>
 
 </div>
 
-<script>
+<script type="module">
 "use strict";
+
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+
+import { getAuth, signInAnonymously } from
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+import {
+getFirestore, doc, setDoc
+} from
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+import {
+getMessaging, getToken, isSupported, onMessage
+} from
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const $ = id => document.getElementById(id);
 
 const CHAVE = "minhaJornada_registros_v1";
 
-function hojeLocal() {
-  const d = new Date();
-  const ano = d.getFullYear();
-  const mes = String(d.getMonth() + 1).padStart(2, "0");
-  const dia = String(d.getDate()).padStart(2, "0");
-  return `${ano}-${mes}-${dia}`;
-}
+const firebaseConfig = {
+apiKey: "AIzaSyC8FYUER0P2aGvXk1Vo6NstlU3tf5x3e5k",
+authDomain: "minha-jornada-7beb1.firebaseapp.com",
+projectId: "minha-jornada-7beb1",
+storageBucket: "minha-jornada-7beb1.firebasestorage.app",
+messagingSenderId: "562176346895",
+appId: "1:562176346895:web:22025613609424deac0c7a"
+};
 
-function minutos(hora) {
-  if (!hora || !hora.includes(":")) return 0;
-  const [h, m] = hora.split(":").map(Number);
-  return h * 60 + m;
-}
+/*
+IMPORTANTE:
+Inserir aqui a CHAVE PÚBLICA VAPID do Firebase.
+Nunca inserir a chave privada VAPID ou a chave privada
+da conta de serviço neste arquivo.
+*/
+const VAPID_KEY = "INSERIR_CHAVE_PUBLICA_VAPID";
 
-function horario(total) {
-  total = ((total % 1440) + 1440) % 1440;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return String(h).padStart(2, "0") + ":" +
-         String(m).padStart(2, "0");
-}
-
-function duracao(total) {
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return `${String(h).padStart(2, "0")}h${String(m).padStart(2, "0")}`;
-}
-
-function carregarRegistros() {
-  try {
-    return JSON.parse(localStorage.getItem(CHAVE)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function salvarRegistros(registros) {
-  localStorage.setItem(CHAVE, JSON.stringify(registros));
-}
-
-function calcular() {
-  const entrada = minutos($("entrada").value);
-  const jornada = minutos($("jornada").value);
-  const intervalo = minutos($("intervalo").value);
-  const extra = minutos($("extra").value);
-
-  const normal = entrada + jornada + intervalo;
-  const maxima = normal + extra;
-  const alerta = normal - 10;
-
-  $("saidaNormal").textContent = horario(normal);
-  $("saidaMaxima").textContent = horario(maxima);
-  $("horarioAlerta").textContent = horario(alerta);
-
-  verificarAlerta();
-}
-
-function obterDadosDia() {
-  return {
-    data: $("data").value,
-    entrada: $("entrada").value,
-    jornada: minutos($("jornada").value),
-    intervalo: minutos($("intervalo").value)
-  };
-}
-
-function registrarSaida() {
-  const dados = obterDadosDia();
-  const saida = $("saidaReal").value;
-
-  if (!dados.data || !dados.entrada || !saida) {
-    alert("Preencha a data, a entrada e a saída real.");
-    return;
-  }
-
-  let trabalhadas = minutos(saida) - minutos(dados.entrada)
-                    - dados.intervalo;
-
-  if (trabalhadas < 0) trabalhadas += 1440;
-
-  const extras = Math.max(0, trabalhadas - dados.jornada);
-
-  const registros = carregarRegistros();
-
-  registros[dados.data] = {
-    data: dados.data,
-    entrada: dados.entrada,
-    saida: saida,
-    jornada: dados.jornada,
-    intervalo: dados.intervalo,
-    trabalhadas: trabalhadas,
-    extras: extras
-  };
-
-  salvarRegistros(registros);
-  mostrarRegistro();
-  atualizarResumo();
-  alert("Saída registrada com sucesso.");
-}
-
-function mostrarRegistro() {
-  const registros = carregarRegistros();
-  const data = $("data").value;
-  const registro = registros[data];
-
-  if (!registro) {
-    $("resultadoRegistro").textContent =
-      "Nenhuma saída registrada para esta data.";
-    return;
-  }
-
-  $("saidaReal").value = registro.saida;
-
-  $("resultadoRegistro").innerHTML =
-    `Entrada: <strong>${registro.entrada}</strong><br>` +
-    `Saída real: <strong>${registro.saida}</strong><br>` +
-    `Horas trabalhadas: <strong>${duracao(registro.trabalhadas)}</strong><br>` +
-    `Horas extras: <strong>${duracao(registro.extras)}</strong>`;
-}
-
-function inicioSemana(dataString) {
-  const [ano, mes, dia] = dataString.split("-").map(Number);
-  const d = new Date(ano, mes - 1, dia);
-  const diaSemana = d.getDay();
-  d.setDate(d.getDate() - (diaSemana === 0 ? 6 : diaSemana - 1));
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function dataFormatada(d) {
-  return String(d.getFullYear()) + "-" +
-    String(d.getMonth() + 1).padStart(2, "0") + "-" +
-    String(d.getDate()).padStart(2, "0");
-}
-
-function atualizarResumo() {
-  const registros = carregarRegistros();
-  const dataSelecionada = $("data").value || hojeLocal();
-  const inicio = inicioSemana(dataSelecionada);
-  const fim = new Date(inicio);
-  fim.setDate(fim.getDate() + 6);
-
-  const inicioStr = dataFormatada(inicio);
-  const fimStr = dataFormatada(fim);
-
-  $("periodoSemana").textContent =
-    `Período: ${inicioStr.split("-").reverse().join("/")} a ` +
-    `${fimStr.split("-").reverse().join("/")}`;
-
-  let totalExtras = 0;
-  let maisProximo = null;
-  let menorDistancia = Infinity;
-
-  const linhas = Object.values(registros)
-    .sort((a, b) => a.data.localeCompare(b.data));
-
-  for (const r of linhas) {
-    if (r.data >= inicioStr && r.data <= fimStr) {
-      totalExtras += r.extras;
-
-      const distancia = Math.abs(600 - r.trabalhadas);
-
-      if (distancia < menorDistancia) {
-        menorDistancia = distancia;
-        maisProximo = r;
-      }
-    }
-  }
-
-  $("totalSemanal").textContent = duracao(totalExtras);
-
-  if (maisProximo) {
-    $("diaDezHoras").textContent =
-      maisProximo.data.split("-").reverse().join("/");
-
-    $("detalheDezHoras").textContent =
-      `${duracao(maisProximo.trabalhadas)} trabalhadas. ` +
-      `Diferença para 10h: ${duracao(menorDistancia)}.`;
-  } else {
-    $("diaDezHoras").textContent = "Nenhum registro";
-    $("detalheDezHoras").textContent = "";
-  }
-
-  const corpo = $("historico");
-
-  if (linhas.length === 0) {
-    corpo.innerHTML =
-      '<tr><td colspan="5">Nenhum registro.</td></tr>';
-    return;
-  }
-
-  corpo.innerHTML = "";
-
-  linhas.forEach(r => {
-    const tr = document.createElement("tr");
-
-    [
-      r.data.split("-").reverse().join("/"),
-      r.entrada,
-      r.saida,
-      duracao(r.trabalhadas),
-      duracao(r.extras)
-    ].forEach(valor => {
-      const td = document.createElement("td");
-      td.textContent = valor;
-      tr.appendChild(td);
-    });
-
-    corpo.appendChild(tr);
-  });
-}
-
+let appFirebase = null;
+let auth = null;
+let db = null;
+let usuario = null;
+let messaging = null;
+let registroSW = null;
+let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
 
-async function ativarAviso() {
-  if (!("Notification" in window)) {
-    $("statusAviso").textContent =
-      "Este navegador não oferece suporte a notificações.";
-    return;
-  }
-
-  const permissao = await Notification.requestPermission();
-
-  if (permissao === "granted") {
-    avisoAtivo = true;
-    $("statusAviso").textContent =
-      "Notificações autorizadas. Mantenha o aplicativo aberto para o aviso programado.";
-    verificarAlerta();
-  } else {
-    $("statusAviso").textContent =
-      "Permissão de notificações não concedida.";
-  }
+function hojeLocal(){
+const d = new Date();
+return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
-function verificarAlerta() {
-  if (!avisoAtivo) return;
-
-  const entrada = $("entrada").value;
-  const jornada = minutos($("jornada").value);
-  const intervalo = minutos($("intervalo").value);
-  const data = $("data").value;
-
-  if (!entrada || !data) return;
-
-  const horarioAviso = minutos(entrada) + jornada + intervalo - 10;
-
-  const agora = new Date();
-  const dataAgora = hojeLocal();
-
-  if (data !== dataAgora) return;
-
-  const agoraMinutos = agora.getHours() * 60 + agora.getMinutes();
-  const chaveAviso = `${data}-${horarioAviso}`;
-
-  if (agoraMinutos === horarioAviso && ultimoAviso !== chaveAviso) {
-    ultimoAviso = chaveAviso;
-
-    if ("Notification" in window &&
-        Notification.permission === "granted") {
-      new Notification("Minha Jornada", {
-        body: "Faltam 10 minutos para completar sua jornada de 8h24."
-      });
-    }
-
-    tocarAlerta();
-    $("statusAviso").textContent =
-      "Aviso de conclusão da jornada emitido.";
-  }
+function minutos(hora){
+if(!hora || !hora.includes(":")) return 0;
+const [h,m] = hora.split(":").map(Number);
+return h*60+m;
 }
 
-function tocarAlerta() {
-  try {
-    const AudioContext = window.AudioContext ||
-                         window.webkitAudioContext;
-    if (!AudioContext) return;
-
-    const contexto = new AudioContext();
-    const oscilador = contexto.createOscillator();
-    const volume = contexto.createGain();
-
-    oscilador.connect(volume);
-    volume.connect(contexto.destination);
-
-    oscilador.frequency.value = 880;
-    volume.gain.value = 0.2;
-
-    oscilador.start();
-
-    setTimeout(() => {
-      oscilador.stop();
-      contexto.close();
-    }, 1500);
-  } catch (erro) {
-    console.log("Não foi possível emitir o som.", erro);
-  }
+function horario(total){
+total=((total%1440)+1440)%1440;
+return String(Math.floor(total/60)).padStart(2,"0")+":"+
+String(total%60).padStart(2,"0");
 }
 
-function exportarCSV() {
-  const registros = carregarRegistros();
-  const linhas = [
-    ["Data", "Entrada", "Saída", "Horas trabalhadas", "Horas extras"]
-  ];
-
-  Object.values(registros)
-    .sort((a, b) => a.data.localeCompare(b.data))
-    .forEach(r => {
-      linhas.push([
-        r.data, r.entrada, r.saida,
-        duracao(r.trabalhadas), duracao(r.extras)
-      ]);
-    });
-
-  const csv = linhas.map(l =>
-    l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")
-  ).join("\n");
-
-  const arquivo = new Blob(
-    ["\uFEFF" + csv],
-    { type: "text/csv;charset=utf-8;" }
-  );
-
-  const url = URL.createObjectURL(arquivo);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = "minha-jornada.csv";
-  link.click();
-
-  URL.revokeObjectURL(url);
+function duracao(total){
+const h=Math.floor(total/60);
+const m=total%60;
+return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
 }
 
-$("data").value = hojeLocal();
+function carregarRegistros(){
+try{
+return JSON.parse(localStorage.getItem(CHAVE))||{};
+}catch{
+return {};
+}
+}
 
-$("entrada").addEventListener("input", calcular);
-$("jornada").addEventListener("input", calcular);
-$("intervalo").addEventListener("input", calcular);
-$("extra").addEventListener("input", calcular);
+function salvarRegistros(registros){
+localStorage.setItem(CHAVE,JSON.stringify(registros));
+}
 
-$("data").addEventListener("change", () => {
-  mostrarRegistro();
-  atualizarResumo();
+function calcular(){
+const entrada=minutos($("entrada").value);
+const jornada=minutos($("jornada").value);
+const intervalo=minutos($("intervalo").value);
+const extra=minutos($("extra").value);
+
+const normal=entrada+jornada+intervalo;
+const maxima=normal+extra;
+
+$("saidaNormal").textContent=horario(normal);
+$("saidaMaxima").textContent=horario(maxima);
+$("horarioAlerta").textContent=horario(normal-10);
+
+verificarAlerta();
+}
+
+function obterDadosDia(){
+return {
+data:$("data").value,
+entrada:$("entrada").value,
+jornada:minutos($("jornada").value),
+intervalo:minutos($("intervalo").value)
+};
+}
+
+function registrarSaida(){
+const dados=obterDadosDia();
+const saida=$("saidaReal").value;
+
+if(!dados.data||!dados.entrada||!saida){
+alert("Preencha a data, a entrada e a saída real.");
+return;
+}
+
+let trabalhadas=minutos(saida)-minutos(dados.entrada)-dados.intervalo;
+if(trabalhadas<0) trabalhadas+=1440;
+
+const extras=Math.max(0,trabalhadas-dados.jornada);
+
+const registros=carregarRegistros();
+
+registros[dados.data]={
+data:dados.data,
+entrada:dados.entrada,
+saida,
+jornada:dados.jornada,
+intervalo:dados.intervalo,
+trabalhadas,
+extras
+};
+
+salvarRegistros(registros);
+mostrarRegistro();
+atualizarResumo();
+alert("Saída registrada com sucesso.");
+}
+
+function mostrarRegistro(){
+const registros=carregarRegistros();
+const data=$("data").value;
+const registro=registros[data];
+
+if(!registro){
+$("resultadoRegistro").textContent="Nenhuma saída registrada para esta data.";
+return;
+}
+
+$("saidaReal").value=registro.saida;
+
+$("resultadoRegistro").innerHTML=
+`Entrada: <strong>${registro.entrada}</strong><br>`+
+`Saída real: <strong>${registro.saida}</strong><br>`+
+`Horas trabalhadas: <strong>${duracao(registro.trabalhadas)}</strong><br>`+
+`Horas extras: <strong>${duracao(registro.extras)}</strong>`;
+}
+
+function inicioSemana(dataString){
+const [ano,mes,dia]=dataString.split("-").map(Number);
+const d=new Date(ano,mes-1,dia);
+const diaSemana=d.getDay();
+d.setDate(d.getDate()-(diaSemana===0?6:diaSemana-1));
+d.setHours(0,0,0,0);
+return d;
+}
+
+function dataFormatada(d){
+return d.getFullYear()+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+
+String(d.getDate()).padStart(2,"0");
+}
+
+function atualizarResumo(){
+const registros=carregarRegistros();
+const dataSelecionada=$("data").value||hojeLocal();
+const inicio=inicioSemana(dataSelecionada);
+const fim=new Date(inicio);
+fim.setDate(fim.getDate()+6);
+
+const inicioStr=dataFormatada(inicio);
+const fimStr=dataFormatada(fim);
+
+$("periodoSemana").textContent=
+`Período: ${inicioStr.split("-").reverse().join("/")} a ${fimStr.split("-").reverse().join("/")}`;
+
+let totalExtras=0;
+let maisProximo=null;
+let menorDistancia=Infinity;
+
+const linhas=Object.values(registros).sort((a,b)=>a.data.localeCompare(b.data));
+
+for(const r of linhas){
+if(r.data>=inicioStr&&r.data<=fimStr){
+totalExtras+=r.extras;
+const distancia=Math.abs(600-r.trabalhadas);
+if(distancia<menorDistancia){
+menorDistancia=distancia;
+maisProximo=r;
+}
+}
+}
+
+$("totalSemanal").textContent=duracao(totalExtras);
+
+if(maisProximo){
+$("diaDezHoras").textContent=maisProximo.data.split("-").reverse().join("/");
+$("detalheDezHoras").textContent=
+`${duracao(maisProximo.trabalhadas)} trabalhadas. Diferença para 10h: ${duracao(menorDistancia)}.`;
+}else{
+$("diaDezHoras").textContent="Nenhum registro";
+$("detalheDezHoras").textContent="";
+}
+
+const corpo=$("historico");
+
+if(linhas.length===0){
+corpo.innerHTML='<tr><td colspan="5">Nenhum registro.</td></tr>';
+return;
+}
+
+corpo.innerHTML="";
+
+linhas.forEach(r=>{
+const tr=document.createElement("tr");
+[
+r.data.split("-").reverse().join("/"),
+r.entrada,
+r.saida,
+duracao(r.trabalhadas),
+duracao(r.extras)
+].forEach(valor=>{
+const td=document.createElement("td");
+td.textContent=valor;
+tr.appendChild(td);
+});
+corpo.appendChild(tr);
+});
+}
+
+function tocarAlerta(){
+try{
+const AudioContext=window.AudioContext||window.webkitAudioContext;
+if(!AudioContext)return;
+const contexto=new AudioContext();
+const oscilador=contexto.createOscillator();
+const volume=contexto.createGain();
+oscilador.connect(volume);
+volume.connect(contexto.destination);
+oscilador.frequency.value=880;
+volume.gain.value=0.2;
+oscilador.start();
+setTimeout(()=>{
+oscilador.stop();
+contexto.close();
+},1500);
+}catch(erro){
+console.log("Não foi possível emitir o som.",erro);
+}
+}
+
+function verificarAlerta(){
+if(!avisoAtivo)return;
+
+const data=$("data").value;
+if(data!==hojeLocal())return;
+
+const alvo=minutos($("entrada").value)+
+minutos($("jornada").value)+
+minutos($("intervalo").value)-10;
+
+const agora=new Date();
+const agoraMinutos=agora.getHours()*60+agora.getMinutes();
+const chave=`${data}-${alvo}`;
+
+if(agoraMinutos===alvo&&ultimoAviso!==chave){
+ultimoAviso=chave;
+if(Notification.permission==="granted"){
+new Notification("Minha Jornada",{
+body:"Faltam 10 minutos para completar sua jornada."
+});
+}
+tocarAlerta();
+$("statusAviso").textContent="Aviso de conclusão da jornada emitido.";
+}
+}
+
+async function salvarConfiguracaoPush(){
+if(!usuario||!tokenPush||!db)return;
+
+await setDoc(doc(db,"devices",usuario.uid),{
+token:tokenPush,
+entry:$("entrada").value,
+jornadaMinutes:minutos($("jornada").value),
+intervalMinutes:minutos($("intervalo").value),
+enabled:true,
+timezone:"America/Sao_Paulo"
+},{merge:true});
+}
+
+async function ativarAviso(){
+try{
+if(!("Notification" in window)){
+throw new Error("Este navegador não oferece suporte a notificações.");
+}
+
+if(VAPID_KEY.includes("INSERIR_CHAVE")){
+throw new Error("A chave pública VAPID ainda não foi configurada.");
+}
+
+if(!usuario||!messaging||!registroSW){
+throw new Error("Não foi possível inicializar o Firebase. Verifique a conexão.");
+}
+
+const permissao=await Notification.requestPermission();
+
+if(permissao!=="granted"){
+throw new Error("Permissão de notificações não concedida.");
+}
+
+tokenPush=await getToken(messaging,{
+vapidKey:VAPID_KEY,
+serviceWorkerRegistration:registroSW
 });
 
-$("registrar").addEventListener("click", () => {
-  if (!$("saidaReal").value) {
-    $("saidaReal").value =
-      new Date().toTimeString().slice(0, 5);
-  }
+if(!tokenPush){
+throw new Error("Não foi possível obter o token de notificação.");
+}
 
-  registrarSaida();
+await salvarConfiguracaoPush();
+
+avisoAtivo=true;
+
+$("statusAviso").textContent=
+"Notificações ativadas. Dispositivo registrado no Firebase.";
+
+}catch(erro){
+$("statusAviso").textContent=erro.message;
+console.error("Erro ao ativar notificações:",erro);
+}
+}
+
+function exportarCSV(){
+const registros=carregarRegistros();
+const linhas=[["Data","Entrada","Saída","Horas trabalhadas","Horas extras"]];
+
+Object.values(registros)
+.sort((a,b)=>a.data.localeCompare(b.data))
+.forEach(r=>{
+linhas.push([
+r.data,r.entrada,r.saida,
+duracao(r.trabalhadas),duracao(r.extras)
+]);
 });
-$("ativarAviso").addEventListener("click", ativarAviso);
-$("exportar").addEventListener("click", exportarCSV);
 
-setInterval(verificarAlerta, 1000);
+const csv=linhas.map(l=>
+l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")
+).join("\n");
+
+const arquivo=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+const url=URL.createObjectURL(arquivo);
+const link=document.createElement("a");
+link.href=url;
+link.download="minha-jornada.csv";
+link.click();
+URL.revokeObjectURL(url);
+}
+
+async function iniciarFirebase(){
+try{
+appFirebase=initializeApp(firebaseConfig);
+auth=getAuth(appFirebase);
+db=getFirestore(appFirebase);
+
+const credencial=await signInAnonymously(auth);
+usuario=credencial.user;
+
+registroSW=await navigator.serviceWorker.register("./sw.js");
+
+if(await isSupported()){
+messaging=getMessaging(appFirebase);
+
+onMessage(messaging,payload=>{
+const titulo=payload.notification?.title||"Minha Jornada";
+const corpo=payload.notification?.body||"Aviso de jornada.";
+$("statusAviso").textContent=`${titulo}: ${corpo}`;
+tocarAlerta();
+});
+}
+}catch(erro){
+console.error("Falha na inicialização Firebase:",erro);
+$("statusAviso").textContent=
+"Não foi possível conectar ao Firebase. Os cálculos e registros locais continuam disponíveis.";
+}
+}
+
+$("data").value=hojeLocal();
+
+$("entrada").addEventListener("input",calcular);
+$("jornada").addEventListener("input",calcular);
+$("intervalo").addEventListener("input",calcular);
+$("extra").addEventListener("input",calcular);
+
+["entrada","jornada","intervalo"].forEach(id=>{
+$(id).addEventListener("change",()=>{
+salvarConfiguracaoPush().catch(console.error);
+});
+});
+
+$("data").addEventListener("change",()=>{
+mostrarRegistro();
+atualizarResumo();
+});
+
+$("registrar").addEventListener("click",registrarSaida);
+$("ativarAviso").addEventListener("click",ativarAviso);
+$("exportar").addEventListener("click",exportarCSV);
+
+setInterval(verificarAlerta,1000);
 
 calcular();
 mostrarRegistro();
 atualizarResumo();
+iniciarFirebase();
 </script>
 </body>
 </html>
