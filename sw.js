@@ -12,8 +12,8 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const CACHE = "minha-jornada-v4";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./okr-plan.csv"];
+const CACHE = "minha-jornada-v3";
+const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
   event.waitUntil(

@@ -1,6 +1,5 @@
 
 import admin from "firebase-admin";
-import fs from "node:fs";
 
 admin.initializeApp({
   credential: admin.credential.applicationDefault()
@@ -38,102 +37,12 @@ function adicionarDias(data, quantidade) {
 async function executar() {
   const agora = horarioLocal();
   const snapshot = await db.collection("devices").get();
-  let plano = [];
-
-  try {
-    const linhas = fs.readFileSync("./okr-plan.csv", "utf8")
-      .replace(/^\uFEFF/, "")
-      .trim()
-      .split(/\r?\n/)
-      .slice(1);
-
-    plano = linhas.filter(Boolean).map(linha => {
-      const campos = linha.split(";").map(campo => campo.trim());
-      return {
-        prioridade: campos[0],
-        checkpoint: campos[2],
-        tarefa: campos[3],
-        meta: campos[6],
-        status: campos[7]
-      };
-    });
-  } catch (erro) {
-    console.error("Erro ao carregar o plano OKR:", erro.message);
-  }
 
   for (const documento of snapshot.docs) {
     const ref = documento.ref;
     const dispositivo = documento.data();
 
     if (dispositivo.enabled !== true || !dispositivo.token) continue;
-
-    if (plano.length > 0) {
-      const horaOkr = dispositivo.okrAlertTime || "08:30";
-      const [horaOkrPart, minutoOkrPart] = horaOkr.split(":").map(Number);
-      const alvoOkr = horaOkrPart * 60 + minutoOkrPart;
-      const diferencaOkr = agora.minutos - alvoOkr;
-
-      if (diferencaOkr >= 0 && diferencaOkr <= 4) {
-        let autorizadoOkr = false;
-
-        await db.runTransaction(async transaction => {
-          const atual = await transaction.get(ref);
-          if (!atual.exists) return;
-
-          const dados = atual.data();
-          if (dados.lastOkrAlertDate === agora.data) return;
-
-          transaction.set(ref, {
-            lastOkrAlertDate: agora.data
-          }, { merge: true });
-
-          autorizadoOkr = true;
-        });
-
-        if (autorizadoOkr) {
-          const pendentes = plano
-            .filter(item => item.status !== "Concluído")
-            .sort((a, b) => {
-              const converter = valor => {
-                const [dia, mes, ano] = (valor || "").split("/");
-                return `${ano}-${mes}-${dia}`;
-              };
-              return converter(a.meta).localeCompare(converter(b.meta));
-            });
-
-          const atrasadas = pendentes.filter(item => {
-            const [dia, mes, ano] = item.meta.split("/");
-            if (!dia || !mes || !ano) return false;
-            return `${ano}-${mes}-${dia}` < agora.data;
-          });
-
-          const proximas = pendentes.slice(0, 3);
-          const resumo = proximas.map(item =>
-            `${item.checkpoint}: ${item.tarefa}`
-          ).join(" | ");
-
-          const corpo = atrasadas.length > 0
-            ? `${atrasadas.length} entrega(s) atrasada(s). Próximos passos: ${resumo}`
-            : `Próximos passos: ${resumo}`;
-
-          try {
-            await admin.messaging().send({
-              token: dispositivo.token,
-              data: {
-                title: "Minha Jornada — OKR diário",
-                body: corpo,
-                tag: `okr-${agora.data}`
-              },
-              android: { priority: "high" },
-              webpush: { headers: { Urgency: "high" } }
-            });
-            console.log(`Resumo OKR enviado para ${documento.id}`);
-          } catch (erro) {
-            console.error(`Erro ao enviar resumo OKR para ${documento.id}:`, erro.message);
-          }
-        }
-      }
-    }
 
     if (!dispositivo.entryTime ||
         !Number.isFinite(Number(dispositivo.workMinutes)) ||
