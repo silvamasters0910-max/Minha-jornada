@@ -309,7 +309,6 @@ Number.isFinite(Number(r.trabalhadas)) &&
 Number.isFinite(Number(r.extras));
 }
 
-/* Registra a saída e limpa o campo após salvar. */
 function registrarSaida(){
 const dados=obterDadosDia();
 const saida=$("saidaReal").value;
@@ -331,7 +330,10 @@ return;
 }
 
 let trabalhadas=minutos(saida)-minutos(dados.entrada)-dados.intervalo;
-if(trabalhadas<0) trabalhadas+=1440;
+
+if(trabalhadas<0){
+trabalhadas+=1440;
+}
 
 if(trabalhadas<=0 || trabalhadas>1440){
 alert("A duração calculada é inválida. Confira os horários e o intervalo.");
@@ -359,16 +361,17 @@ alert("Não foi possível salvar o registro. Verifique o espaço disponível no 
 return;
 }
 
+/* Interrompe imediatamente o alarme após salvar. */
+pararAlarme("Saída registrada. Alarme sonoro interrompido.");
+
 mostrarRegistro();
 atualizarResumo();
 
-/* Limpa somente o campo de saída real. */
 $("saidaReal").value="";
 
 alert("Saída registrada com sucesso.");
 }
 
-/* Mostra os dados salvos sem preencher novamente o campo de entrada. */
 function mostrarRegistro(){
 const registros=carregarRegistros();
 const data=$("data").value;
@@ -412,7 +415,6 @@ $("jornada").value=horario(registro.jornada);
 $("intervalo").value=horario(registro.intervalo);
 }
 
-/* Nunca recupera a saída salva para dentro do campo de digitação. */
 $("saidaReal").value="";
 
 calcular();
@@ -509,7 +511,6 @@ corpo.appendChild(tr);
 });
 }
 
-/* Alarme sonoro automático com duração máxima de 2 minutos. */
 async function prepararAudio(){
 const AudioContext=window.AudioContext||window.webkitAudioContext;
 
@@ -643,7 +644,6 @@ $("statusAviso").textContent=
 }
 }
 
-/* Salva a configuração no Firebase sem apagar os campos existentes. */
 async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
@@ -677,7 +677,6 @@ updatedAt:new Date().toISOString()
 console.log("Configuração da jornada sincronizada com o Firebase.");
 }
 
-/* Recupera a configuração já cadastrada no Firebase. */
 async function sincronizarConfiguracaoPush(){
 if(!usuario || !db)return;
 
@@ -716,7 +715,6 @@ $("statusAviso").textContent=
 "Dispositivo registrado no Firebase. Data da jornada sincronizada.";
 }
 
-/* Plano de teste gratuito de 7 dias. */
 function atualizarTelaPlano(inicio,fim){
 const agora=Date.now();
 const restante=Math.max(0,fim-agora);
@@ -767,7 +765,6 @@ createdAt:new Date().toISOString()
 atualizarTelaPlano(inicio,fim);
 }
 
-/* Exportação do histórico. */
 function exportarCSV(){
 const registros=carregarRegistros();
 
@@ -808,7 +805,6 @@ link.remove();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-/* Ativação das notificações e liberação do áudio. */
 async function ativarAviso(){
 try{
 if(!("Notification" in window)){
@@ -878,7 +874,6 @@ $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
-/* Sincroniza a data sem apagar token ou horários. */
 try{
 await sincronizarConfiguracaoPush();
 }catch(erroSincronizacao){
@@ -918,10 +913,7 @@ $("detalhePlano").textContent=
 }
 }
 
-/* Inicialização da tela. */
 $("data").value=hojeLocal();
-
-/* Campo de saída começa vazio ao abrir o aplicativo. */
 $("saidaReal").value="";
 
 $("entrada").addEventListener("input",calcular);
