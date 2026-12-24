@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#173b57">
 <title>Minha Jornada</title>
 <link rel="manifest" href="./manifest.webmanifest">
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;font-family:Arial,sans-serif;background:#f1f4f7;color:#243442}
@@ -26,6 +25,7 @@ input{width:100%;padding:12px;border:1px solid #cbd5df;border-radius:8px;font-si
 button{width:100%;border:0;border-radius:9px;padding:14px;font-size:15px;font-weight:bold;cursor:pointer;margin-top:12px}
 .primary{background:#176b49;color:white}
 .secondary{background:#e5edf3;color:#173b57}
+.danger{background:#f8e5e5;color:#8a2020}
 .status{padding:12px;border-radius:8px;background:#edf4f8;margin-top:12px;font-size:14px;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e4e9ed}
@@ -37,7 +37,6 @@ th{color:#526575}
 @media(max-width:420px){body{padding:10px}.grid{grid-template-columns:1fr 1fr}.card{padding:14px}}
 </style>
 </head>
-
 <body>
 <div class="container">
 
@@ -83,6 +82,19 @@ th{color:#526575}
 <button class="secondary" id="ativarAviso">
 Ativar notificações no dispositivo
 </button>
+
+<button class="secondary" id="testarSom">
+Testar alarme sonoro
+</button>
+
+<button class="danger" id="pararSom">
+Parar alarme sonoro
+</button>
+
+<button class="secondary" id="testarPush">
+Enviar notificação de teste
+</button>
+
 <div class="status" id="statusAviso">
 Notificações ainda não ativadas.
 </div>
@@ -211,6 +223,10 @@ let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
 
+let contextoAudio = null;
+let intervaloAlarme = null;
+let alarmeAtivo = false;
+
 function hojeLocal(){
 const d = new Date();
 return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -244,7 +260,6 @@ return dados && typeof dados==="object" && !Array.isArray(dados)
 }catch{
 return {};
 }
-
 }
 
 function salvarRegistros(registros){
@@ -256,7 +271,6 @@ const entrada=minutos($("entrada").value);
 const jornada=minutos($("jornada").value);
 const intervalo=minutos($("intervalo").value);
 const extra=minutos($("extra").value);
-
 const normal=entrada+jornada+intervalo;
 const maxima=normal+extra;
 
@@ -349,7 +363,6 @@ return;
 }
 
 $("saidaReal").value=registro.saida;
-
 $("resultadoRegistro").textContent="";
 
 const campos=[
@@ -361,10 +374,9 @@ const campos=[
 
 campos.forEach(([rotulo,valor])=>{
 const linha=document.createElement("div");
-linha.textContent=rotulo+valor;
+linha.textContent=rotulo;
 const forte=document.createElement("strong");
 forte.textContent=valor;
-linha.textContent=rotulo;
 linha.appendChild(forte);
 $("resultadoRegistro").appendChild(linha);
 });
@@ -427,6 +439,7 @@ for(const r of linhas){
 if(r.data>=inicioStr && r.data<=fimStr){
 totalExtras+=Number(r.extras);
 const distancia=Math.abs(600-Number(r.trabalhadas));
+
 if(distancia<menorDistancia){
 menorDistancia=distancia;
 maisProximo=r;
@@ -472,27 +485,104 @@ corpo.appendChild(tr);
 });
 }
 
-function tocarAlerta(){
-try{
+/* Alarme sonoro recorrente */
+async function prepararAudio(){
 const AudioContext=window.AudioContext||window.webkitAudioContext;
-if(!AudioContext)return;
 
-const contexto=new AudioContext();
-const oscilador=contexto.createOscillator();
-const volume=contexto.createGain();
+if(!AudioContext){
+throw new Error("Este navegador não oferece suporte a áudio.");
+}
+
+if(!contextoAudio){
+contextoAudio=new AudioContext();
+}
+
+if(contextoAudio.state==="suspended"){
+await contextoAudio.resume();
+}
+}
+
+function emitirPulso(){
+if(!contextoAudio || contextoAudio.state!=="running")return;
+
+try{
+const oscilador=contextoAudio.createOscillator();
+const volume=contextoAudio.createGain();
+
+oscilador.type="sine";
+oscilador.frequency.setValueAtTime(880,contextoAudio.currentTime);
+oscilador.frequency.setValueAtTime(660,contextoAudio.currentTime+0.22);
+
+volume.gain.setValueAtTime(0.001,contextoAudio.currentTime);
+volume.gain.linearRampToValueAtTime(0.22,contextoAudio.currentTime+0.04);
+volume.gain.setValueAtTime(0.22,contextoAudio.currentTime+0.28);
+volume.gain.linearRampToValueAtTime(0.001,contextoAudio.currentTime+0.38);
 
 oscilador.connect(volume);
-volume.connect(contexto.destination);
-oscilador.frequency.value=880;
-volume.gain.value=0.2;
-oscilador.start();
+volume.connect(contextoAudio.destination);
 
-setTimeout(()=>{
-oscilador.stop();
-contexto.close();
-},1500);
+oscilador.start();
+oscilador.stop(contextoAudio.currentTime+0.4);
 }catch(erro){
-console.log("Não foi possível emitir o som.",erro);
+console.error("Falha ao emitir som:",erro);
+}
+}
+
+async function iniciarAlarme(){
+try{
+await prepararAudio();
+
+if(alarmeAtivo)return;
+
+alarmeAtivo=true;
+emitirPulso();
+
+intervaloAlarme=setInterval(()=>{
+emitirPulso();
+},1200);
+
+$("statusAviso").textContent=
+"Alarme sonoro ativo. Use Parar alarme sonoro para interromper.";
+}catch(erro){
+$("statusAviso").textContent=
+"Não foi possível iniciar o som. Toque em Testar alarme sonoro para liberar o áudio.";
+console.error(erro);
+}
+}
+
+function pararAlarme(){
+if(intervaloAlarme){
+clearInterval(intervaloAlarme);
+intervaloAlarme=null;
+}
+
+alarmeAtivo=false;
+
+if(contextoAudio && contextoAudio.state==="running"){
+contextoAudio.suspend().catch(console.error);
+}
+
+$("statusAviso").textContent="Alarme sonoro interrompido.";
+}
+
+async function testarSom(){
+try{
+await prepararAudio();
+
+if(contextoAudio.state==="suspended"){
+await contextoAudio.resume();
+}
+
+if(!alarmeAtivo){
+alarmeAtivo=true;
+emitirPulso();
+intervaloAlarme=setInterval(emitirPulso,1200);
+}
+
+$("statusAviso").textContent=
+"Teste sonoro iniciado. Clique em Parar alarme sonoro para encerrar.";
+}catch(erro){
+$("statusAviso").textContent=erro.message;
 }
 }
 
@@ -500,9 +590,7 @@ function calcularDataAlerta(data,entrada,jornada,intervalo){
 const [ano,mes,dia]=data.split("-").map(Number);
 const alvo=new Date(ano,mes-1,dia);
 alvo.setHours(0,0,0,0);
-alvo.setMinutes(
-minutos(entrada)+jornada+intervalo-10
-);
+alvo.setMinutes(minutos(entrada)+jornada+intervalo-10);
 return alvo;
 }
 
@@ -532,38 +620,29 @@ body:"Faltam 10 minutos para completar sua jornada."
 });
 }
 
-tocarAlerta();
-$("statusAviso").textContent="Aviso de conclusão da jornada emitido.";
+iniciarAlarme();
+
+$("statusAviso").textContent=
+"Aviso de conclusão da jornada emitido.";
 }
 }
 
-/*
-  Salva a configuração da jornada atual no Firestore.
-  A data enviada é a data selecionada, desde que seja hoje.
-  O token anterior é preservado quando não há novo token.
-*/
+/* Salva a configuração no Firebase sem apagar os campos existentes. */
 async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
 const dataEntrada=$("data").value;
-
 if(dataEntrada!==hojeLocal())return;
 
 const entrada=$("entrada").value;
 const jornada=minutos($("jornada").value);
 const intervalo=minutos($("intervalo").value);
 
-if(!entrada || !/^\d{2}:\d{2}$/.test(entrada)){
-return;
-}
+if(!entrada || !/^\d{2}:\d{2}$/.test(entrada))return;
 
 const referencia=doc(db,"devices",usuario.uid);
 const existente=await getDoc(referencia);
-
-const dadosExistentes=existente.exists()
-? existente.data()
-: {};
-
+const dadosExistentes=existente.exists()?existente.data():{};
 const tokenAtual=tokenPush || dadosExistentes.token;
 
 if(!tokenAtual)return;
@@ -582,10 +661,7 @@ updatedAt:new Date().toISOString()
 console.log("Configuração da jornada sincronizada com o Firebase.");
 }
 
-/*
-  Recupera a configuração já cadastrada no Firebase.
-  Preserva o token existente e atualiza entryDate para hoje.
-*/
+/* Recupera a configuração já cadastrada no Firebase. */
 async function sincronizarConfiguracaoPush(){
 if(!usuario || !db)return;
 
@@ -595,10 +671,8 @@ const resultado=await getDoc(referencia);
 if(!resultado.exists())return;
 
 const dados=resultado.data();
-
 if(dados.enabled!==true || !dados.token)return;
 
-/* Recupera os horários anteriormente cadastrados. */
 if(typeof dados.entry==="string" &&
 /^\d{2}:\d{2}$/.test(dados.entry)){
 $("entrada").value=dados.entry;
@@ -614,7 +688,6 @@ Number(dados.intervalMinutes)>=0){
 $("intervalo").value=horario(Number(dados.intervalMinutes));
 }
 
-/* Atualiza somente a data e a marca de atualização. */
 await setDoc(referencia,{
 entryDate:hojeLocal(),
 updatedAt:new Date().toISOString()
@@ -624,10 +697,9 @@ calcular();
 
 $("statusAviso").textContent=
 "Dispositivo registrado no Firebase. Data da jornada sincronizada.";
-
-console.log("Data da jornada atualizada no Firebase:",hojeLocal());
 }
 
+/* Plano de teste */
 function atualizarTelaPlano(inicio,fim){
 const agora=Date.now();
 const restante=Math.max(0,fim-agora);
@@ -677,6 +749,7 @@ createdAt:new Date().toISOString()
 atualizarTelaPlano(inicio,fim);
 }
 
+/* Exportação do histórico */
 function exportarCSV(){
 const registros=carregarRegistros();
 const linhas=[["Data","Entrada","Saída","Horas trabalhadas","Horas extras"]];
@@ -704,8 +777,10 @@ type:"text/csv;charset=utf-8;"
 
 const url=URL.createObjectURL(arquivo);
 const link=document.createElement("a");
+
 link.href=url;
 link.download="minha-jornada.csv";
+
 document.body.appendChild(link);
 link.click();
 link.remove();
@@ -713,6 +788,7 @@ link.remove();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+/* Ativação das notificações e liberação do áudio. */
 async function ativarAviso(){
 try{
 if(!("Notification" in window)){
@@ -726,6 +802,8 @@ throw new Error("A chave pública VAPID não está configurada.");
 if(!usuario || !messaging || !registroSW){
 throw new Error("Firebase ainda não está disponível. Recarregue o aplicativo e tente novamente.");
 }
+
+await prepararAudio();
 
 const permissao=await Notification.requestPermission();
 
@@ -743,15 +821,42 @@ throw new Error("Não foi possível obter o token de notificação.");
 }
 
 await salvarConfiguracaoPush();
-
 avisoAtivo=true;
 
 $("statusAviso").textContent=
-"Notificações ativadas. Dispositivo registrado no Firebase.";
+"Notificações ativadas. Dispositivo registrado no Firebase. Áudio liberado.";
 
 }catch(erro){
 $("statusAviso").textContent=erro.message;
 console.error("Erro ao ativar notificações:",erro);
+}
+}
+
+/* Solicita ao processo automático um push de teste. */
+async function testarPush(){
+try{
+if(!usuario || !db){
+throw new Error("Firebase ainda não está disponível.");
+}
+
+if(!avisoAtivo || !tokenPush){
+throw new Error("Ative primeiro as notificações neste dispositivo.");
+}
+
+const referencia=doc(db,"devices",usuario.uid);
+
+await setDoc(referencia,{
+testNotificationRequestedAt:Date.now(),
+testNotificationStatus:"pending",
+updatedAt:new Date().toISOString()
+},{merge:true});
+
+$("statusAviso").textContent=
+"Solicitação de teste registrada. O GitHub Actions verificará o pedido na próxima execução, em até aproximadamente cinco minutos.";
+
+}catch(erro){
+$("statusAviso").textContent=erro.message;
+console.error("Erro ao solicitar notificação de teste:",erro);
 }
 }
 
@@ -780,10 +885,7 @@ $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
-/*
-  Sincroniza a data da jornada existente sem apagar
-  o token nem substituir os horários já cadastrados.
-*/
+/* Sincroniza a data sem apagar token ou horários. */
 try{
 await sincronizarConfiguracaoPush();
 }catch(erroSincronizacao){
@@ -800,7 +902,7 @@ const titulo=payload.notification?.title||payload.data?.title||"Minha Jornada";
 const corpo=payload.notification?.body||payload.data?.body||"Aviso de jornada.";
 
 $("statusAviso").textContent=`${titulo}: ${corpo}`;
-tocarAlerta();
+iniciarAlarme();
 });
 }
 
@@ -815,6 +917,7 @@ $("detalhePlano").textContent=
 }
 }
 
+/* Inicialização da tela */
 $("data").value=hojeLocal();
 
 $("entrada").addEventListener("input",calcular);
@@ -825,6 +928,7 @@ $("extra").addEventListener("input",calcular);
 ["entrada","jornada","intervalo"].forEach(id=>{
 $(id).addEventListener("change",()=>{
 calcular();
+
 salvarConfiguracaoPush().catch(erro=>{
 console.error("Erro ao salvar configuração push:",erro);
 $("statusAviso").textContent=
@@ -840,6 +944,9 @@ atualizarResumo();
 
 $("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
+$("testarSom").addEventListener("click",testarSom);
+$("pararSom").addEventListener("click",pararAlarme);
+$("testarPush").addEventListener("click",testarPush);
 $("exportar").addEventListener("click",exportarCSV);
 
 setInterval(verificarAlerta,1000);
