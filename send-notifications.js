@@ -39,10 +39,10 @@ function adicionarDias(data, quantidade) {
 }
 
 function validarData(data) {
-  if (typeof data !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-    return false;
-  }
+  if (
+    typeof data !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(data)
+  ) return false;
 
   const [ano, mes, dia] = data.split("-").map(Number);
   const d = new Date(Date.UTC(ano, mes - 1, dia));
@@ -53,10 +53,10 @@ function validarData(data) {
 }
 
 function validarHora(hora) {
-  if (typeof hora !== "string" ||
-      !/^\d{2}:\d{2}$/.test(hora)) {
-    return false;
-  }
+  if (
+    typeof hora !== "string" ||
+    !/^\d{2}:\d{2}$/.test(hora)
+  ) return false;
 
   const [h, m] = hora.split(":").map(Number);
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
@@ -71,14 +71,14 @@ function calcularAlerta(dispositivo) {
   if (!validarHora(entrada)) return null;
   if (!validarData(dataEntrada)) return null;
 
-  if (!Number.isFinite(jornada) ||
-      !Number.isFinite(intervalo) ||
-      jornada <= 0 ||
-      intervalo < 0 ||
-      jornada > 1440 ||
-      intervalo > 1440) {
-    return null;
-  }
+  if (
+    !Number.isFinite(jornada) ||
+    !Number.isFinite(intervalo) ||
+    jornada <= 0 ||
+    intervalo < 0 ||
+    jornada > 1440 ||
+    intervalo > 1440
+  ) return null;
 
   const [hora, minuto] = entrada.split(":").map(Number);
 
@@ -99,7 +99,7 @@ function calcularAlerta(dispositivo) {
   };
 }
 
-/* Reserva do alerta automático. */
+/* Reserva transacional do alerta automático. */
 async function reservarEnvio(ref, chaveAlerta) {
   return db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
@@ -118,9 +118,7 @@ async function reservarEnvio(ref, chaveAlerta) {
       reserva?.key === chaveAlerta &&
       Number(reserva.claimedAt) > 0 &&
       agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS
-    ) {
-      return false;
-    }
+    ) return false;
 
     transaction.set(ref, {
       alertClaim: {
@@ -180,7 +178,7 @@ async function desativarTokenInvalido(ref) {
   }, { merge: true });
 }
 
-/* Envio da notificação automática de jornada. */
+/* Envio exclusivo do alerta automático da jornada. */
 async function enviarNotificacao(documento, dispositivo, alerta) {
   const ref = documento.ref;
   const chaveAlerta = alerta.chaveAlerta;
@@ -233,154 +231,6 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
   }
 }
 
-/* Reserva transacional de uma solicitação de teste manual. */
-async function reservarTeste(ref, solicitacao) {
-  return db.runTransaction(async transaction => {
-    const atual = await transaction.get(ref);
-
-    if (!atual.exists) return false;
-
-    const dados = atual.data();
-
-    if (dados.enabled !== true || !dados.token) return false;
-
-    const solicitacaoAtual =
-      Number(dados.testNotificationRequestedAt);
-
-    if (solicitacaoAtual !== solicitacao) return false;
-
-    if (
-      Number(dados.testNotificationHandledAt || 0) >= solicitacao
-    ) {
-      return false;
-    }
-
-    const reserva = dados.testNotificationClaim;
-    const agora = Date.now();
-
-    if (
-      reserva?.requestedAt === solicitacao &&
-      Number(reserva.claimedAt) > 0 &&
-      agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS
-    ) {
-      return false;
-    }
-
-    transaction.set(ref, {
-      testNotificationClaim: {
-        requestedAt: solicitacao,
-        claimedAt: agora
-      },
-      testNotificationStatus: "processing"
-    }, { merge: true });
-
-    return true;
-  });
-}
-
-async function concluirTeste(ref, solicitacao) {
-  await db.runTransaction(async transaction => {
-    const atual = await transaction.get(ref);
-    if (!atual.exists) return;
-
-    const dados = atual.data();
-
-    if (
-      dados.testNotificationClaim?.requestedAt !== solicitacao
-    ) {
-      return;
-    }
-
-    transaction.set(ref, {
-      testNotificationHandledAt: solicitacao,
-      testNotificationSentAt: Date.now(),
-      testNotificationStatus: "sent",
-      testNotificationClaim: admin.firestore.FieldValue.delete()
-    }, { merge: true });
-  });
-}
-
-async function liberarTeste(ref, solicitacao) {
-  await db.runTransaction(async transaction => {
-    const atual = await transaction.get(ref);
-    if (!atual.exists) return;
-
-    const dados = atual.data();
-
-    if (
-      dados.testNotificationClaim?.requestedAt !== solicitacao
-    ) {
-      return;
-    }
-
-    transaction.set(ref, {
-      testNotificationClaim: admin.firestore.FieldValue.delete(),
-      testNotificationStatus: "pending"
-    }, { merge: true });
-  });
-}
-
-/* Processa o pedido manual independentemente do horário de saída. */
-async function processarTeste(documento, dispositivo) {
-  const solicitacao = Number(
-    dispositivo.testNotificationRequestedAt
-  );
-
-  if (!Number.isFinite(solicitacao) || solicitacao <= 0) {
-    return false;
-  }
-
-  if (
-    Number(dispositivo.testNotificationHandledAt || 0) >= solicitacao
-  ) {
-    return false;
-  }
-
-  const ref = documento.ref;
-  const autorizado = await reservarTeste(ref, solicitacao);
-
-  if (!autorizado) return false;
-
-  try {
-    await messaging.send({
-      token: dispositivo.token,
-      data: {
-        title: "Teste Minha Jornada",
-        body: "Notificação de teste recebida com sucesso.",
-        tag: `teste-minha-jornada-${solicitacao}`,
-        url: "./"
-      },
-      android: {
-        priority: "high"
-      },
-      webpush: {
-        headers: {
-          Urgency: "high"
-        }
-      }
-    });
-
-    await concluirTeste(ref, solicitacao);
-
-    console.log(`Notificação de teste enviada: ${documento.id}`);
-    return true;
-
-  } catch (erro) {
-    console.error(
-      `Erro no teste de notificação para ${documento.id}:`,
-      erro.code || erro.message
-    );
-
-    if (tokenInvalido(erro)) {
-      await desativarTokenInvalido(ref);
-    } else {
-      await liberarTeste(ref, solicitacao);
-    }
-
-    return false;
-  }
-}
-
 async function executar() {
   console.log("Iniciando verificação de notificações.");
 
@@ -390,8 +240,6 @@ async function executar() {
   let configuracoesInvalidas = 0;
   let alertasEncontrados = 0;
   let notificacoesEnviadas = 0;
-  let testesEncontrados = 0;
-  let testesEnviados = 0;
 
   console.log(`Dispositivos cadastrados: ${snapshot.size}`);
 
@@ -403,26 +251,6 @@ async function executar() {
     }
 
     dispositivosAtivos++;
-
-    /* O teste manual é verificado antes do horário automático. */
-    const solicitacaoTeste =
-      Number(dispositivo.testNotificationRequestedAt);
-
-    if (
-      Number.isFinite(solicitacaoTeste) &&
-      solicitacaoTeste > 0 &&
-      Number(dispositivo.testNotificationHandledAt || 0) <
-        solicitacaoTeste
-    ) {
-      testesEncontrados++;
-
-      const testeEnviado = await processarTeste(
-        documento,
-        dispositivo
-      );
-
-      if (testeEnviado) testesEnviados++;
-    }
 
     const timezone =
       typeof dispositivo.timezone === "string" &&
@@ -457,9 +285,7 @@ async function executar() {
     if (
       diferenca < 0 ||
       diferenca > JANELA_ENVIO_MINUTOS
-    ) {
-      continue;
-    }
+    ) continue;
 
     alertasEncontrados++;
 
@@ -477,8 +303,6 @@ async function executar() {
   console.log(`Configurações inválidas: ${configuracoesInvalidas}`);
   console.log(`Alertas encontrados: ${alertasEncontrados}`);
   console.log(`Notificações enviadas: ${notificacoesEnviadas}`);
-  console.log(`Testes encontrados: ${testesEncontrados}`);
-  console.log(`Testes enviados: ${testesEnviados}`);
 }
 
 executar().catch(erro => {
