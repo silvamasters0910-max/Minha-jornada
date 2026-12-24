@@ -1,4 +1,3 @@
-
 name: Notificações Minha Jornada
 
 on:
@@ -6,35 +5,46 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
   group: minha-jornada-notificacoes
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  enviar:
+  notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
-      - name: Baixar repositório
+      - name: Baixar código do repositório
         uses: actions/checkout@v4
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: 20
 
       - name: Configurar credencial Firebase
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::O segredo FIREBASE_SERVICE_ACCOUNT não foi configurado."
+            exit 1
+          fi
+
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Instalar dependências
-        run: npm install
+        run: npm install --no-audit --no-fund
+
+      - name: Validar credencial Firebase
+        run: |
+          node -e 'JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, "utf8")); console.log("Credencial Firebase validada.")'
 
       - name: Executar envio de notificações
         run: npm run notify
