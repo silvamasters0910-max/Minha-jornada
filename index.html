@@ -31,6 +31,14 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e4e9ed}
 th{color:#526575}
 .table-wrap{overflow-x:auto}
+.okr-progress{height:10px;border-radius:999px;background:#dde7ed;overflow:hidden;margin:10px 0}
+.okr-progress div{height:100%;background:#176b49;width:37.5%}
+.okr-row{border-left:4px solid #176b49;padding:10px 12px;margin:8px 0;background:#f7f9fa;border-radius:8px}
+.okr-row.overdue{border-left-color:#c0392b;background:#fff5f3}
+.okr-row.done{border-left-color:#7f8c8d;opacity:.78}
+.okr-row label{display:flex;align-items:flex-start;gap:8px;margin:0;font-weight:normal;cursor:pointer}
+.okr-row input{width:auto;margin-top:2px}
+.okr-row strong{display:block;margin-bottom:4px}
 .stat{background:#edf4f8;padding:13px;border-radius:9px;margin:9px 0}
 .stat strong{display:block;font-size:21px;margin-top:5px;color:#173b57}
 .small{color:#687987;font-size:12px;line-height:1.5}
@@ -45,6 +53,17 @@ th{color:#526575}
 <h1>Minha Jornada</h1>
 <p>Controle diário e semanal da jornada de trabalho</p>
 </header>
+
+<section class="card">
+<h2>OKR — fechamento do laboratório</h2>
+<p class="small" id="okrResumo">Carregando plano diário...</p>
+<div class="okr-progress"><div id="okrBarra"></div></div>
+<div id="okrDirecao"></div>
+<details>
+<summary>Ver plano completo</summary>
+<div id="okrLista"></div>
+</details>
+</section>
 
 <section class="card">
 <h2>Configuração da jornada</h2>
@@ -68,6 +87,10 @@ th{color:#526575}
 <div>
 <label for="extra">Limite adicional</label>
 <input type="time" id="extra" value="01:36">
+</div>
+<div>
+<label for="okrAlerta">Resumo OKR diário</label>
+<input type="time" id="okrAlerta" value="08:30">
 </div>
 </div>
 
@@ -148,25 +171,11 @@ Recomenda-se exportar o CSV periodicamente.
 <script type="module">
 "use strict";
 
-import { initializeApp } from
-"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-
-import { getAuth, signInAnonymously } from
-"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-import {
-getFirestore, doc, setDoc
-} from
-"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-
-import {
-getMessaging, getToken, isSupported, onMessage
-} from
-"https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const $ = id => document.getElementById(id);
 
 const CHAVE = "minhaJornada_registros_v1";
+const CHAVE_OKR = "minhaJornada_okr_status_v1";
 
 const firebaseConfig = {
 apiKey: "AIzaSyC8FYUER0P2aGvXk1Vo6NstlU3tf5x3e5k",
@@ -183,7 +192,7 @@ Inserir aqui a CHAVE PÚBLICA VAPID do Firebase.
 Nunca inserir a chave privada VAPID ou a chave privada
 da conta de serviço neste arquivo.
 */
-const VAPID_KEY = "INSERIR_CHAVE_PUBLICA_VAPID";
+const VAPID_KEY = "BLyUgvJbsmAz7y_jlzgewFETj6HWM2DDTmjLavt1sOIj1OZltWsT9LpzrUNKDWdHBViMDSQdWHuF8BojkT1KOl4";
 
 let appFirebase = null;
 let auth = null;
@@ -194,6 +203,9 @@ let registroSW = null;
 let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
+let docFirestore = null;
+let setDocFirestore = null;
+let getTokenPush = null;
 
 function hojeLocal(){
 const d = new Date();
@@ -216,6 +228,118 @@ function duracao(total){
 const h=Math.floor(total/60);
 const m=total%60;
 return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
+}
+
+function chaveOkr(item){
+return `${item.objetivo}|${item.checkpoint}|${item.tarefa}`;
+}
+
+function statusOkr(item){
+const locais=JSON.parse(localStorage.getItem(CHAVE_OKR)||"{}");
+return locais[chaveOkr(item)]||item.status;
+}
+
+function dataOkrIso(valor){
+const partes=valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+return partes ? `${partes[3]}-${partes[2]}-${partes[1]}` : valor;
+}
+
+async function atualizarOKR(){
+try{
+const resposta=await fetch("./okr-plan.csv",{cache:"no-store"});
+if(!resposta.ok)throw new Error("Não foi possível carregar o plano OKR.");
+const texto=await resposta.text();
+const linhas=texto.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
+const cabecalho=linhas.shift().split(";");
+
+const itens=linhas.filter(Boolean).map(linha=>{
+const campos=linha.split(";").map(campo=>campo.trim());
+return {
+prioridade:campos[0],
+objetivo:campos[1],
+checkpoint:campos[2],
+tarefa:campos[3],
+responsavel:campos[4],
+prazo:campos[5],
+meta:campos[6],
+status:campos[7],
+observacoes:campos[8]||"",
+cabecalho
+};
+});
+
+const hoje=hojeLocal();
+const progresso=$("okrBarra");
+const locais=JSON.parse(localStorage.getItem(CHAVE_OKR)||"{}");
+const concluidos=itens.filter(item=>locais[chaveOkr(item)]==="Concluído"||
+(!locais[chaveOkr(item)]&&item.status==="Concluído")).length;
+const percentual=Math.round(concluidos/itens.length*100);
+
+progresso.style.width=`${percentual}%`;
+$("okrResumo").textContent=`${concluidos} de ${itens.length} entregas concluídas (${percentual}%).`;
+
+const pendentes=itens
+.filter(item=>statusOkr(item)!=="Concluído")
+.sort((a,b)=>{
+const dataA=dataOkrIso(a.meta);
+const dataB=dataOkrIso(b.meta);
+if(!/^\d{4}-\d{2}-\d{2}$/.test(dataA))return 1;
+if(!/^\d{4}-\d{2}-\d{2}$/.test(dataB))return -1;
+return dataA.localeCompare(dataB);
+});
+
+const proximos=pendentes.slice(0,5);
+$("okrDirecao").innerHTML="";
+
+if(proximos.length===0){
+$("okrDirecao").innerHTML='<p><strong>Plano concluído.</strong> Faça a revisão final e exporte o registro.</p>';
+}else{
+const titulo=document.createElement("p");
+titulo.innerHTML="<strong>Próxima direção</strong>";
+$("okrDirecao").appendChild(titulo);
+
+proximos.forEach(item=>{
+const meta=dataOkrIso(item.meta);
+const atrasada=/^\d{4}-\d{2}-\d{2}$/.test(meta)&&meta<hoje;
+const div=document.createElement("div");
+div.className=`okr-row${atrasada?" overdue":""}`;
+div.innerHTML=
+`<label><input type="checkbox" data-okr="${encodeURIComponent(chaveOkr(item))}">`+
+`<span><strong>${item.prioridade} — ${item.checkpoint}</strong>`+
+`${item.tarefa}<br><span class="small">${item.responsavel} · Meta: ${meta.split("-").reverse().join("/")}`+
+`${atrasada?" · ATRASADA":""}${item.observacoes?` · ${item.observacoes}`:""}</span></span></label>`;
+$("okrDirecao").appendChild(div);
+});
+}
+
+$("okrLista").innerHTML="";
+itens.forEach(item=>{
+const meta=dataOkrIso(item.meta);
+const concluido=statusOkr(item)==="Concluído";
+const atrasada=!concluido&&/^\d{4}-\d{2}-\d{2}$/.test(meta)&&meta<hoje;
+const div=document.createElement("div");
+div.className=`okr-row${concluido?" done":""}${atrasada?" overdue":""}`;
+div.innerHTML=
+`<label><input type="checkbox" ${concluido?"checked":""} data-okr="${encodeURIComponent(chaveOkr(item))}">`+
+`<span><strong>${item.prioridade} · ${item.objetivo} · ${item.checkpoint}</strong>`+
+`${item.tarefa}<br><span class="small">${item.responsavel} · Meta: ${meta.split("-").reverse().join("/")}`+
+`${atrasada?" · ATRASADA":""}${item.observacoes?` · ${item.observacoes}`:""}</span></span></label>`;
+$("okrLista").appendChild(div);
+});
+
+document.querySelectorAll("[data-okr]").forEach(input=>{
+input.addEventListener("change",()=>{
+const estados=JSON.parse(localStorage.getItem(CHAVE_OKR)||"{}");
+estados[decodeURIComponent(input.dataset.okr)]=
+input.checked?"Concluído":"A fazer";
+localStorage.setItem(CHAVE_OKR,JSON.stringify(estados));
+atualizarOKR();
+});
+});
+}catch(erro){
+$("okrResumo").textContent=erro.message;
+console.error("Erro no plano OKR:",erro);
+}
 }
 
 function carregarRegistros(){
@@ -438,11 +562,12 @@ $("statusAviso").textContent="Aviso de conclusão da jornada emitido.";
 async function salvarConfiguracaoPush(){
 if(!usuario||!tokenPush||!db)return;
 
-await setDoc(doc(db,"devices",usuario.uid),{
+await setDocFirestore(docFirestore(db,"devices",usuario.uid),{
 token:tokenPush,
 entry:$("entrada").value,
 jornadaMinutes:minutos($("jornada").value),
 intervalMinutes:minutos($("intervalo").value),
+okrAlertTime:$("okrAlerta").value,
 enabled:true,
 timezone:"America/Sao_Paulo"
 },{merge:true});
@@ -468,7 +593,7 @@ if(permissao!=="granted"){
 throw new Error("Permissão de notificações não concedida.");
 }
 
-tokenPush=await getToken(messaging,{
+tokenPush=await getTokenPush(messaging,{
 vapidKey:VAPID_KEY,
 serviceWorkerRegistration:registroSW
 });
@@ -518,6 +643,22 @@ URL.revokeObjectURL(url);
 
 async function iniciarFirebase(){
 try{
+const [
+{initializeApp},
+{getAuth,signInAnonymously},
+{getFirestore,doc,setDoc},
+{getMessaging,getToken,isSupported,onMessage}
+]=await Promise.all([
+import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
+import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"),
+import("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js")
+]);
+
+docFirestore=doc;
+setDocFirestore=setDoc;
+getTokenPush=getToken;
+
 appFirebase=initializeApp(firebaseConfig);
 auth=getAuth(appFirebase);
 db=getFirestore(appFirebase);
@@ -551,7 +692,7 @@ $("jornada").addEventListener("input",calcular);
 $("intervalo").addEventListener("input",calcular);
 $("extra").addEventListener("input",calcular);
 
-["entrada","jornada","intervalo"].forEach(id=>{
+["entrada","jornada","intervalo","okrAlerta"].forEach(id=>{
 $(id).addEventListener("change",()=>{
 salvarConfiguracaoPush().catch(console.error);
 });
@@ -571,6 +712,7 @@ setInterval(verificarAlerta,1000);
 calcular();
 mostrarRegistro();
 atualizarResumo();
+atualizarOKR();
 iniciarFirebase();
 </script>
 </body>
