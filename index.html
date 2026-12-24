@@ -45,29 +45,37 @@ footer{font-size:12px;color:#687781;text-align:center;margin-top:16px}
 <script>
 const ids=['entrada','jornada','intervalo','extra'];
 const el=id=>document.getElementById(id);
-function minutos(v){if(!/^\\d{2}:\\d{2}$/.test(v))return null;const [h,m]=v.split(':').map(Number);return h<24&&m<60?h*60+m:null}
-function formatar(n){n=((n%1440)+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function minutos(v){
+  if(!/^\d{2}:\d{2}$/.test(v)) return null;
+  const [h,m]=v.split(':').map(Number);
+  return h<24&&m<60?h*60+m:null;
+}
+function formatar(n){
+  n=((n%1440)+1440)%1440;
+  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+}
 function calcular(){
- const vals=ids.map(id=>minutos(el(id).value));
- const erro=vals.some(v=>v===null);
- el('erro').style.display=erro?'block':'none';
- if(erro)return;
- const [entrada,jornada,intervalo,extra]=vals;
- el('saidaBase').textContent=formatar(entrada+jornada+intervalo);
- el('saidaExtra').textContent=formatar(entrada+jornada+intervalo+extra);
- ids.forEach(id=>{try{localStorage.setItem('jornada_'+id,el(id).value)}catch(e){}});
+  const vals=ids.map(id=>minutos(el(id).value));
+  const erro=vals.some(v=>v===null);
+  el('erro').style.display=erro?'block':'none';
+  if(erro)return;
+  const [entrada,jornada,intervalo,extra]=vals;
+  el('saidaBase').textContent=formatar(entrada+jornada+intervalo);
+  el('saidaExtra').textContent=formatar(entrada+jornada+intervalo+extra);
+  ids.forEach(id=>{try{localStorage.setItem('jornada_'+id,el(id).value)}catch(e){}});
 }
 ids.forEach(id=>{
- try{const saved=localStorage.getItem('jornada_'+id);if(saved)el(id).value=saved}catch(e){}
- el(id).addEventListener('input',calcular);
+  try{const saved=localStorage.getItem('jornada_'+id);if(saved)el(id).value=saved}catch(e){}
+  el(id).addEventListener('input',calcular);
+  el(id).addEventListener('change',calcular);
 });
 el('restaurar').addEventListener('click',()=>{
- ['07:33','08:24','01:00','01:37'].forEach((v,i)=>el(ids[i]).value=v);
- calcular();
+  ['07:33','08:24','01:00','01:37'].forEach((v,i)=>el(ids[i]).value=v);
+  calcular();
 });
 calcular();
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
 </body>
