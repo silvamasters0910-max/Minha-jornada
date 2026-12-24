@@ -5,107 +5,101 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173b57">
-
 <title>Minha Jornada</title>
 
 <style>
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 body {
-  font-family: Arial, sans-serif;
-  background: #f3f6f8;
-  padding: 20px;
-  max-width: 500px;
-  margin: auto;
-  color: #17212b;
+    font-family: Arial, sans-serif;
+    background: #f1f4f7;
+    color: #17212b;
+    padding: 20px;
+    margin: 0;
 }
 
 main {
-  background: white;
-  padding: 22px;
-  border-radius: 18px;
-  box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+    max-width: 480px;
+    margin: 20px auto;
+    padding: 24px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.08);
 }
 
 h1 {
-  color: #173b57;
-  margin-bottom: 5px;
+    color: #173b57;
+    margin-top: 0;
 }
 
-.subtitulo {
-  color: #596773;
-  margin-top: 0;
+p {
+    color: #596773;
 }
 
 label {
-  display: block;
-  margin-top: 18px;
-  font-weight: bold;
+    display: block;
+    font-weight: bold;
+    margin-top: 20px;
 }
 
 input {
-  width: 100%;
-  padding: 13px;
-  font-size: 20px;
-  margin-top: 7px;
-  border: 1px solid #ccc;
-  border-radius: 10px;
-  background: white;
+    display: block;
+    width: 100%;
+    padding: 13px;
+    margin-top: 8px;
+    border: 1px solid #cbd3da;
+    border-radius: 9px;
+    font-size: 21px;
+    background: white;
 }
 
 .resultado {
-  background: #edf3f7;
-  padding: 18px;
-  margin-top: 18px;
-  border-radius: 12px;
+    margin-top: 22px;
+    padding: 18px;
+    background: #edf3f7;
+    border-radius: 12px;
+}
+
+.resultado span {
+    font-size: 14px;
+    font-weight: bold;
 }
 
 .resultado strong {
-  display: block;
-  font-size: 34px;
-  color: #173b57;
-  margin-top: 8px;
+    display: block;
+    margin-top: 8px;
+    font-size: 36px;
+    color: #173b57;
 }
 
-.extra {
-  background: #edf5ef;
+.resultado-extra {
+    background: #edf5ef;
 }
 
-.extra strong {
-  color: #276749;
+.resultado-extra strong {
+    color: #276749;
 }
 
 button {
-  width: 100%;
-  padding: 14px;
-  margin-top: 20px;
-  border: none;
-  border-radius: 10px;
-  background: #173b57;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
+    width: 100%;
+    padding: 15px;
+    margin-top: 24px;
+    border: none;
+    border-radius: 9px;
+    background: #173b57;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
 }
 
-button:active {
-  opacity: 0.85;
-}
-
-.erro {
-  color: #b42318;
-  font-size: 14px;
-  margin-top: 12px;
-  display: none;
-}
-
-.rodape {
-  text-align: center;
-  color: #687782;
-  font-size: 12px;
-  margin-top: 20px;
+#mensagem {
+    display: none;
+    color: #b42318;
+    font-size: 14px;
+    margin-top: 15px;
 }
 </style>
 </head>
@@ -115,7 +109,7 @@ button:active {
 <main>
 
 <h1>Minha Jornada</h1>
-<p class="subtitulo">Calculadora de horário de saída</p>
+<p>Calculadora automática de horário de saída.</p>
 
 <label for="entrada">Horário de entrada</label>
 <input type="time" id="entrada" value="07:33">
@@ -127,165 +121,152 @@ button:active {
 <input type="time" id="intervalo" value="01:00">
 
 <label for="extra">Excedente máximo</label>
-<input type="time" id="extra" value="01:36">
+<input type="time" id="extra" value="01:37">
 
 <div class="resultado">
-  SAÍDA SEM EXCEDENTE
-  <strong id="saidaBase">16:57</strong>
+    <span>SAÍDA SEM EXCEDENTE</span>
+    <strong id="saidaBase">16:57</strong>
 </div>
 
-<div class="resultado extra">
-  SAÍDA COM EXCEDENTE
-  <strong id="saidaExtra">18:34</strong>
+<div class="resultado resultado-extra">
+    <span>SAÍDA COM EXCEDENTE</span>
+    <strong id="saidaExtra">18:34</strong>
 </div>
 
-<p class="erro" id="mensagemErro">
-  Verifique os horários informados.
-</p>
+<p id="mensagem">Verifique os horários informados.</p>
 
-<button type="button" id="botaoRestaurar">
-  Restaurar horários padrão
+<button type="button" id="restaurar">
+    Restaurar horários padrão
 </button>
-
-<p class="rodape">
-  Minha Jornada
-</p>
 
 </main>
 
 <script>
-"use strict";
+(function () {
 
-const campos = [
-  "entrada",
-  "jornada",
-  "intervalo",
-  "extra"
-];
+    const entrada = document.getElementById("entrada");
+    const jornada = document.getElementById("jornada");
+    const intervalo = document.getElementById("intervalo");
+    const extra = document.getElementById("extra");
 
-const horariosPadrao = {
-  entrada: "07:33",
-  jornada: "08:24",
-  intervalo: "01:00",
-  extra: "01:37"
-};
+    const saidaBase = document.getElementById("saidaBase");
+    const saidaExtra = document.getElementById("saidaExtra");
+    const mensagem = document.getElementById("mensagem");
 
-function converter(horario) {
-  if (!/^\d{2}:\d{2}$/.test(horario)) {
-    return null;
-  }
+    function converterParaMinutos(valor) {
+        if (!/^\d{2}:\d{2}$/.test(valor)) {
+            return null;
+        }
 
-  const partes = horario.split(":").map(Number);
+        const partes = valor.split(":");
+        const horas = Number(partes[0]);
+        const minutos = Number(partes[1]);
 
-  const horas = partes[0];
-  const minutos = partes[1];
+        if (horas > 23 || minutos > 59) {
+            return null;
+        }
 
-  if (
-    horas < 0 ||
-    horas > 23 ||
-    minutos < 0 ||
-    minutos > 59
-  ) {
-    return null;
-  }
-
-  return horas * 60 + minutos;
-}
-
-function formatar(total) {
-  total = ((total % 1440) + 1440) % 1440;
-
-  const horas = Math.floor(total / 60);
-  const minutos = total % 60;
-
-  return (
-    String(horas).padStart(2, "0") +
-    ":" +
-    String(minutos).padStart(2, "0")
-  );
-}
-
-function calcular() {
-  const valores = campos.map(id => {
-    const campo = document.getElementById(id);
-    return converter(campo.value);
-  });
-
-  const mensagemErro = document.getElementById("mensagemErro");
-
-  if (valores.some(valor => valor === null)) {
-    mensagemErro.style.display = "block";
-    return;
-  }
-
-  const [
-    entrada,
-    jornada,
-    intervalo,
-    extra
-  ] = valores;
-
-  const saidaBase =
-    entrada + jornada + intervalo;
-
-  const saidaExtra =
-    saidaBase + extra;
-
-  document.getElementById("saidaBase").textContent =
-    formatar(saidaBase);
-
-  document.getElementById("saidaExtra").textContent =
-    formatar(saidaExtra);
-
-  mensagemErro.style.display = "none";
-
-  campos.forEach(id => {
-    const valor = document.getElementById(id).value;
-
-    try {
-      localStorage.setItem("jornada_" + id, valor);
-    } catch (erro) {
-      // O cálculo continua mesmo se o armazenamento não estiver disponível.
+        return horas * 60 + minutos;
     }
-  });
-}
 
-function restaurar() {
-  campos.forEach(id => {
-    document.getElementById(id).value =
-      horariosPadrao[id];
+    function formatarHorario(totalMinutos) {
+        totalMinutos = ((totalMinutos % 1440) + 1440) % 1440;
 
-    try {
-      localStorage.removeItem("jornada_" + id);
-    } catch (erro) {
-      // Não impede a restauração dos campos.
+        const horas = Math.floor(totalMinutos / 60);
+        const minutos = totalMinutos % 60;
+
+        return String(horas).padStart(2, "0") + ":" +
+               String(minutos).padStart(2, "0");
     }
-  });
 
-  calcular();
-}
+    function calcularSaidas() {
 
-campos.forEach(id => {
-  const campo = document.getElementById(id);
+        const horaEntrada = converterParaMinutos(entrada.value);
+        const tempoJornada = converterParaMinutos(jornada.value);
+        const tempoIntervalo = converterParaMinutos(intervalo.value);
+        const tempoExtra = converterParaMinutos(extra.value);
 
-  try {
-    const valorSalvo = localStorage.getItem("jornada_" + id);
+        if (
+            horaEntrada === null ||
+            tempoJornada === null ||
+            tempoIntervalo === null ||
+            tempoExtra === null
+        ) {
+            mensagem.style.display = "block";
+            return;
+        }
 
-    if (valorSalvo && converter(valorSalvo) !== null) {
-      campo.value = valorSalvo;
+        const totalSemExtra =
+            horaEntrada + tempoJornada + tempoIntervalo;
+
+        const totalComExtra =
+            totalSemExtra + tempoExtra;
+
+        saidaBase.textContent =
+            formatarHorario(totalSemExtra);
+
+        saidaExtra.textContent =
+            formatarHorario(totalComExtra);
+
+        mensagem.style.display = "none";
+
+        salvarHorarios();
     }
-  } catch (erro) {
-    // Usa os valores padrão se o armazenamento não estiver disponível.
-  }
 
-  campo.addEventListener("input", calcular);
-  campo.addEventListener("change", calcular);
-});
+    function salvarHorarios() {
+        try {
+            localStorage.setItem("minha_jornada_entrada", entrada.value);
+            localStorage.setItem("minha_jornada_jornada", jornada.value);
+            localStorage.setItem("minha_jornada_intervalo", intervalo.value);
+            localStorage.setItem("minha_jornada_extra", extra.value);
+        } catch (erro) {
+            // O cálculo continua mesmo sem armazenamento.
+        }
+    }
 
-document.getElementById("botaoRestaurar")
-  .addEventListener("click", restaurar);
+    function carregarHorarios() {
+        try {
+            const valores = [
+                ["minha_jornada_entrada", entrada],
+                ["minha_jornada_jornada", jornada],
+                ["minha_jornada_intervalo", intervalo],
+                ["minha_jornada_extra", extra]
+            ];
 
-calcular();
+            valores.forEach(function (item) {
+                const salvo = localStorage.getItem(item[0]);
+
+                if (
+                    salvo &&
+                    converterParaMinutos(salvo) !== null
+                ) {
+                    item[1].value = salvo;
+                }
+            });
+        } catch (erro) {
+            // Mantém os horários padrão.
+        }
+    }
+
+    [entrada, jornada, intervalo, extra].forEach(function (campo) {
+        campo.addEventListener("input", calcularSaidas);
+        campo.addEventListener("change", calcularSaidas);
+    });
+
+    document.getElementById("restaurar").addEventListener("click", function () {
+
+        entrada.value = "07:05";
+        jornada.value = "08:24";
+        intervalo.value = "01:00";
+        extra.value = "01:36";
+
+        calcularSaidas();
+    });
+
+    carregarHorarios();
+    calcularSaidas();
+
+})();
 </script>
 
 </body>
