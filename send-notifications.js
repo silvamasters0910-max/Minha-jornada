@@ -10,7 +10,7 @@ const messaging = admin.messaging();
 
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
 const JANELA_ENVIO_MINUTOS = 4;
-const TEMPO_BLOQUEIO_MS = 10 * 60 * 1000;
+const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
 
 function obterHorarioLocal(timezone) {
   const partes = new Intl.DateTimeFormat("en-GB", {
@@ -33,11 +33,8 @@ function obterHorarioLocal(timezone) {
 
 function adicionarDias(data, quantidade) {
   const [ano, mes, dia] = data.split("-").map(Number);
-
   const d = new Date(Date.UTC(ano, mes - 1, dia));
-
   d.setUTCDate(d.getUTCDate() + quantidade);
-
   return d.toISOString().slice(0, 10);
 }
 
@@ -48,7 +45,6 @@ function validarData(data) {
   }
 
   const [ano, mes, dia] = data.split("-").map(Number);
-
   const d = new Date(Date.UTC(ano, mes - 1, dia));
 
   return d.getUTCFullYear() === ano &&
@@ -63,19 +59,10 @@ function validarHora(hora) {
   }
 
   const [h, m] = hora.split(":").map(Number);
-
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 }
 
 function calcularAlerta(dispositivo) {
-  /*
-    Compatibilidade com os campos gravados pelo index.html:
-    entry
-    jornadaMinutes
-    intervalMinutes
-    entryDate
-  */
-
   const entrada = dispositivo.entry;
   const jornada = Number(dispositivo.jornadaMinutes);
   const intervalo = Number(dispositivo.intervalMinutes);
@@ -96,18 +83,11 @@ function calcularAlerta(dispositivo) {
   const [hora, minuto] = entrada.split(":").map(Number);
 
   const totalAlvo =
-    hora * 60 +
-    minuto +
-    jornada +
-    intervalo -
-    10;
+    hora * 60 + minuto + jornada + intervalo - 10;
 
   const deslocamento = Math.floor(totalAlvo / 1440);
 
-  const dataAlvo = adicionarDias(
-    dataEntrada,
-    deslocamento
-  );
+  const dataAlvo = adicionarDias(dataEntrada, deslocamento);
 
   const minutoAlvo =
     ((totalAlvo % 1440) + 1440) % 1440;
@@ -121,30 +101,26 @@ function calcularAlerta(dispositivo) {
 }
 
 async function reservarEnvio(ref, chaveAlerta) {
-  let autorizado = false;
-
-  await db.runTransaction(async transaction => {
+  return db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
 
-    if (!atual.exists) return;
+    if (!atual.exists) return false;
 
     const dados = atual.data();
 
-    if (dados.enabled !== true || !dados.token) return;
+    if (dados.enabled !== true || !dados.token) return false;
 
-    if (dados.lastAlertKey === chaveAlerta) return;
-
-    const agora = Date.now();
+    if (dados.lastAlertKey === chaveAlerta) return false;
 
     const reserva = dados.alertClaim;
+    const agora = Date.now();
 
     if (
-      reserva &&
-      reserva.key === chaveAlerta &&
+      reserva?.key === chaveAlerta &&
       Number(reserva.claimedAt) > 0 &&
       agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS
     ) {
-      return;
+      return false;
     }
 
     transaction.set(ref, {
@@ -154,13 +130,11 @@ async function reservarEnvio(ref, chaveAlerta) {
       }
     }, { merge: true });
 
-    autorizado = true;
+    return true;
   });
-
-  return autorizado;
 }
 
-async function confirmarEnvio(ref, chaveAlerta) {
+async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
 
@@ -172,7 +146,7 @@ async function confirmarEnvio(ref, chaveAlerta) {
 
     transaction.set(ref, {
       lastAlertKey: chaveAlerta,
-      lastAlertDate: chaveAlerta.split("-").slice(0, 3).join("-"),
+      lastAlertDate: dataAlvo,
       alertClaim: admin.firestore.FieldValue.delete(),
       lastAlertSentAt: Date.now()
     }, { merge: true });
@@ -185,14 +159,21 @@ async function liberarReserva(ref, chaveAlerta) {
 
     if (!atual.exists) return;
 
-    const dados = atual.data();
-
-    if (dados.alertClaim?.key !== chaveAlerta) return;
+    if (atual.data().alertClaim?.key !== chaveAlerta) return;
 
     transaction.set(ref, {
       alertClaim: admin.firestore.FieldValue.delete()
     }, { merge: true });
   });
+}
+
+function tokenInvalido(erro) {
+  const codigo = erro?.code || erro?.errorInfo?.code || "";
+
+  return [
+    "messaging/registration-token-not-registered",
+    "messaging/invalid-registration-token"
+  ].includes(codigo);
 }
 
 async function desativarTokenInvalido(ref) {
@@ -203,42 +184,29 @@ async function desativarTokenInvalido(ref) {
   }, { merge: true });
 }
 
-function tokenInvalido(erro) {
-  const codigo = erro?.code || erro?.errorInfo?.code || "";
-
-  return [
-    "messaging/registration-token-not-registered",
-    "messaging/invalid-registration-token",
-    "messaging/invalid-argument"
-  ].includes(codigo);
-}
-
 async function enviarNotificacao(documento, dispositivo, alerta) {
   const ref = documento.ref;
   const chaveAlerta = alerta.chaveAlerta;
 
-  const autorizado = await reservarEnvio(
-    ref,
-    chaveAlerta
-  );
+  const autorizado = await reservarEnvio(ref, chaveAlerta);
 
-  if (!autorizado) return;
+  if (!autorizado) {
+    console.log(`Envio não autorizado ou já realizado: ${documento.id}`);
+    return false;
+  }
 
   try {
     await messaging.send({
       token: dispositivo.token,
-
       data: {
         title: "Minha Jornada",
         body: "Faltam 10 minutos para completar sua jornada.",
         tag: `jornada-${alerta.dataAlvo}`,
         url: "./"
       },
-
       android: {
         priority: "high"
       },
-
       webpush: {
         headers: {
           Urgency: "high"
@@ -246,16 +214,15 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       }
     });
 
-    await confirmarEnvio(ref, chaveAlerta);
+    await confirmarEnvio(ref, chaveAlerta, alerta.dataAlvo);
 
-    console.log(
-      `Notificação enviada para o dispositivo ${documento.id}.`
-    );
+    console.log(`Notificação aceita pelo Firebase para ${documento.id}.`);
+    return true;
 
   } catch (erro) {
     console.error(
       `Erro ao enviar notificação para ${documento.id}:`,
-      erro.message
+      erro.code || erro.message
     );
 
     if (tokenInvalido(erro)) {
@@ -265,7 +232,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       await liberarReserva(ref, chaveAlerta);
     }
 
-    throw erro;
+    return false;
   }
 }
 
@@ -274,8 +241,12 @@ async function executar() {
 
   const snapshot = await db.collection("devices").get();
 
-  let encontrados = 0;
-  let enviados = 0;
+  let dispositivosAtivos = 0;
+  let configuracoesInvalidas = 0;
+  let alertasEncontrados = 0;
+  let notificacoesEnviadas = 0;
+
+  console.log(`Dispositivos cadastrados: ${snapshot.size}`);
 
   for (const documento of snapshot.docs) {
     const dispositivo = documento.data();
@@ -283,6 +254,8 @@ async function executar() {
     if (dispositivo.enabled !== true || !dispositivo.token) {
       continue;
     }
+
+    dispositivosAtivos++;
 
     const timezone =
       typeof dispositivo.timezone === "string" &&
@@ -294,11 +267,9 @@ async function executar() {
 
     try {
       agora = obterHorarioLocal(timezone);
-    } catch (erro) {
-      console.error(
-        `Fuso horário inválido para ${documento.id}:`,
-        timezone
-      );
+    } catch {
+      console.error(`Fuso horário inválido: ${documento.id}`);
+      configuracoesInvalidas++;
       continue;
     }
 
@@ -306,52 +277,36 @@ async function executar() {
 
     if (!alerta) {
       console.log(
-        `Configuração incompleta ou inválida: ${documento.id}`
+        `Configuração inválida ou entryDate ausente: ${documento.id}`
       );
+      configuracoesInvalidas++;
       continue;
     }
 
-    /*
-      O alerta é calculado a partir da data de entrada
-      registrada pelo aplicativo, inclusive quando
-      a jornada termina depois da meia-noite.
-    */
-
-    if (agora.data !== alerta.dataAlvo) {
-      continue;
-    }
+    if (agora.data !== alerta.dataAlvo) continue;
 
     const diferenca = agora.minutos - alerta.minutoAlvo;
 
-    if (
-      diferenca < 0 ||
-      diferenca > JANELA_ENVIO_MINUTOS
-    ) {
+    if (diferenca < 0 || diferenca > JANELA_ENVIO_MINUTOS) {
       continue;
     }
 
-    encontrados++;
+    alertasEncontrados++;
 
-    try {
-      await enviarNotificacao(
-        documento,
-        dispositivo,
-        alerta
-      );
+    const enviado = await enviarNotificacao(
+      documento,
+      dispositivo,
+      alerta
+    );
 
-      enviados++;
-
-    } catch (erro) {
-      console.error(
-        `Falha no processamento de ${documento.id}:`,
-        erro.message
-      );
-    }
+    if (enviado) notificacoesEnviadas++;
   }
 
   console.log("Verificação concluída.");
-  console.log(`Alertas encontrados: ${encontrados}`);
-  console.log(`Notificações enviadas: ${enviados}`);
+  console.log(`Dispositivos ativos: ${dispositivosAtivos}`);
+  console.log(`Configurações inválidas: ${configuracoesInvalidas}`);
+  console.log(`Alertas encontrados: ${alertasEncontrados}`);
+  console.log(`Notificações enviadas: ${notificacoesEnviadas}`);
 }
 
 executar().catch(erro => {
