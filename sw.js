@@ -21,8 +21,8 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-/* Cache versionado */
-const CACHE = "minha-jornada-v4";
+/* Cache atualizado para a nova versão */
+const CACHE = "minha-jornada-v5";
 
 const FILES = [
   "./",
