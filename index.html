@@ -76,13 +76,23 @@ body{padding:10px}
 </div>
 
 <div class="result">
-<p>Saída prevista, sem horas extras</p>
+<p>Saldo acumulado antes deste dia</p>
+<div class="big" id="saldoAcumulado">00h00</div>
+
+<p>Saída prevista ajustada pelo saldo</p>
 <div class="big" id="saidaNormal">16:57</div>
-<p>Saída prevista, com adicional máximo</p>
+
+<p>Saída prevista com adicional máximo</p>
 <div class="big" id="saidaMaxima">18:33</div>
-<p>Alerta de 10 minutos antes</p>
+
+<p>Alerta de 10 minutos antes da saída ajustada</p>
 <div class="big" id="horarioAlerta">16:47</div>
 </div>
+
+<p class="small">
+O saldo considera os registros anteriores à data selecionada.
+Saldo negativo aumenta o tempo de trabalho; saldo positivo antecipa a saída.
+</p>
 
 <button class="secondary" id="ativarAviso">
 Ativar notificações no dispositivo
@@ -103,6 +113,7 @@ Notificações ainda não ativadas.
 Informe o horário em que realmente saiu. O aplicativo não substituirá
 o horário digitado pelo horário atual.
 </p>
+
 <label for="saidaReal">Horário real de saída</label>
 <input type="time" id="saidaReal">
 
@@ -117,15 +128,18 @@ Nenhuma saída registrada para esta data.
 
 <section class="card">
 <h2>Resumo semanal</h2>
+
 <div class="stat">
 Horas extras acumuladas na semana
 <strong id="totalSemanal">00h00</strong>
 </div>
+
 <div class="stat">
 Dia mais próximo de 10 horas trabalhadas
 <strong id="diaDezHoras">Nenhum registro</strong>
 <span class="small" id="detalheDezHoras"></span>
 </div>
+
 <p class="small" id="periodoSemana"></p>
 </section>
 
@@ -140,13 +154,15 @@ Dia mais próximo de 10 horas trabalhadas
 <th>Saída</th>
 <th>Trabalhadas</th>
 <th>Extras</th>
+<th>Saldo</th>
 </tr>
 </thead>
 <tbody id="historico">
-<tr><td colspan="5">Nenhum registro.</td></tr>
+<tr><td colspan="6">Nenhum registro.</td></tr>
 </tbody>
 </table>
 </div>
+
 <button class="secondary" id="exportar">
 Exportar histórico CSV
 </button>
@@ -187,6 +203,7 @@ Recomenda-se exportar o CSV periodicamente.
 
 import { initializeApp } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+
 import { getAuth, signInAnonymously } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
@@ -201,6 +218,7 @@ getMessaging, getToken, isSupported, onMessage
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const $ = id => document.getElementById(id);
+
 const CHAVE = "minhaJornada_registros_v1";
 const DURACAO_TESTE_DIAS = 7;
 const MILISSEGUNDOS_DIA = 24 * 60 * 60 * 1000;
@@ -235,34 +253,53 @@ let alarmeAtivo = false;
 
 function hojeLocal(){
 const d = new Date();
+
 return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
 function minutos(hora){
 if(!hora || !/^\d{2}:\d{2}$/.test(hora)) return 0;
+
 const [h,m] = hora.split(":").map(Number);
+
 if(h>23 || m>59) return 0;
+
 return h*60+m;
 }
 
 function horario(total){
 total=((total%1440)+1440)%1440;
+
 return String(Math.floor(total/60)).padStart(2,"0")+":"+
 String(total%60).padStart(2,"0");
 }
 
 function duracao(total){
 total=Math.max(0,Math.floor(Number(total)||0));
+
 const h=Math.floor(total/60);
 const m=total%60;
+
 return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
+}
+
+function duracaoAssinada(total){
+total=Math.trunc(Number(total)||0);
+
+if(total===0)return "00h00";
+
+const sinal=total<0?"-":"+";
+
+return sinal+duracao(Math.abs(total));
 }
 
 function carregarRegistros(){
 try{
 const dados=JSON.parse(localStorage.getItem(CHAVE));
+
 return dados && typeof dados==="object" && !Array.isArray(dados)
 ? dados : {};
+
 }catch{
 return {};
 }
@@ -270,31 +307,6 @@ return {};
 
 function salvarRegistros(registros){
 localStorage.setItem(CHAVE,JSON.stringify(registros));
-}
-
-function calcular(){
-const entrada=minutos($("entrada").value);
-const jornada=minutos($("jornada").value);
-const intervalo=minutos($("intervalo").value);
-const extra=minutos($("extra").value);
-
-const normal=entrada+jornada+intervalo;
-const maxima=normal+extra;
-
-$("saidaNormal").textContent=horario(normal);
-$("saidaMaxima").textContent=horario(maxima);
-$("horarioAlerta").textContent=horario(normal-10);
-
-verificarAlerta();
-}
-
-function obterDadosDia(){
-return {
-data:$("data").value,
-entrada:$("entrada").value,
-jornada:minutos($("jornada").value),
-intervalo:minutos($("intervalo").value)
-};
 }
 
 function registroValido(r){
@@ -307,6 +319,64 @@ Number.isFinite(Number(r.jornada)) &&
 Number.isFinite(Number(r.intervalo)) &&
 Number.isFinite(Number(r.trabalhadas)) &&
 Number.isFinite(Number(r.extras));
+}
+
+/*
+O saldo de cada dia é calculado pela diferença entre
+as horas efetivamente trabalhadas e a jornada contratada.
+
+Dia sem registro não gera saldo.
+Assim, folgas e dias não trabalhados não criam débito.
+*/
+
+function saldoDoRegistro(registro){
+return Number(registro.trabalhadas)-Number(registro.jornada);
+}
+
+/*
+Soma os saldos dos registros anteriores à data selecionada.
+O registro do próprio dia não entra nessa conta.
+*/
+
+function obterSaldoAnterior(data){
+if(!data)return 0;
+
+const registros=carregarRegistros();
+
+return Object.values(registros)
+.filter(registroValido)
+.filter(r=>r.data<data)
+.reduce((total,r)=>total+saldoDoRegistro(r),0);
+}
+
+function calcular(){
+const entrada=minutos($("entrada").value);
+const jornada=minutos($("jornada").value);
+const intervalo=minutos($("intervalo").value);
+const extra=minutos($("extra").value);
+const data=$("data").value;
+
+const saldoAnterior=obterSaldoAnterior(data);
+
+const normal=entrada+jornada+intervalo-saldoAnterior;
+const maxima=normal+extra;
+const alerta=normal-10;
+
+$("saldoAcumulado").textContent=duracaoAssinada(saldoAnterior);
+$("saidaNormal").textContent=horario(normal);
+$("saidaMaxima").textContent=horario(maxima);
+$("horarioAlerta").textContent=horario(alerta);
+
+verificarAlerta();
+}
+
+function obterDadosDia(){
+return {
+data:$("data").value,
+entrada:$("entrada").value,
+jornada:minutos($("jornada").value),
+intervalo:minutos($("intervalo").value)
+};
 }
 
 function registrarSaida(){
@@ -340,7 +410,8 @@ alert("A duração calculada é inválida. Confira os horários e o intervalo.")
 return;
 }
 
-const extras=Math.max(0,trabalhadas-dados.jornada);
+const saldoDia=trabalhadas-dados.jornada;
+const extras=Math.max(0,saldoDia);
 const registros=carregarRegistros();
 
 registros[dados.data]={
@@ -355,9 +426,12 @@ extras:extras
 
 try{
 salvarRegistros(registros);
+
 }catch(erro){
 console.error("Erro ao salvar registro:",erro);
+
 alert("Não foi possível salvar o registro. Verifique o espaço disponível no navegador.");
+
 return;
 }
 
@@ -366,10 +440,14 @@ pararAlarme("Saída registrada. Alarme sonoro interrompido.");
 
 mostrarRegistro();
 atualizarResumo();
+calcular();
 
 $("saidaReal").value="";
 
-alert("Saída registrada com sucesso.");
+alert(
+"Saída registrada com sucesso.\n"+
+"Saldo deste dia: "+duracaoAssinada(saldoDia)
+);
 }
 
 function mostrarRegistro(){
@@ -390,7 +468,8 @@ const campos=[
 ["Entrada: ",registro.entrada],
 ["Saída real: ",registro.saida],
 ["Horas trabalhadas: ",duracao(registro.trabalhadas)],
-["Horas extras: ",duracao(registro.extras)]
+["Horas extras: ",duracao(registro.extras)],
+["Saldo do dia: ",duracaoAssinada(saldoDoRegistro(registro))]
 ];
 
 campos.forEach(([rotulo,valor])=>{
@@ -423,6 +502,7 @@ mostrarRegistro();
 
 function inicioSemana(dataString){
 const [ano,mes,dia]=dataString.split("-").map(Number);
+
 const d=new Date(ano,mes-1,dia);
 const diaSemana=d.getDay();
 
@@ -441,6 +521,7 @@ String(d.getDate()).padStart(2,"0");
 function atualizarResumo(){
 const registros=carregarRegistros();
 const dataSelecionada=$("data").value||hojeLocal();
+
 const inicio=inicioSemana(dataSelecionada);
 const fim=new Date(inicio);
 
@@ -477,8 +558,10 @@ $("totalSemanal").textContent=duracao(totalExtras);
 
 if(maisProximo){
 $("diaDezHoras").textContent=maisProximo.data.split("-").reverse().join("/");
+
 $("detalheDezHoras").textContent=
 `${duracao(maisProximo.trabalhadas)} trabalhadas. Diferença para 10h: ${duracao(menorDistancia)}.`;
+
 }else{
 $("diaDezHoras").textContent="Nenhum registro";
 $("detalheDezHoras").textContent="";
@@ -488,7 +571,7 @@ const corpo=$("historico");
 corpo.innerHTML="";
 
 if(linhas.length===0){
-corpo.innerHTML='<tr><td colspan="5">Nenhum registro.</td></tr>';
+corpo.innerHTML='<tr><td colspan="6">Nenhum registro.</td></tr>';
 return;
 }
 
@@ -500,7 +583,8 @@ r.data.split("-").reverse().join("/"),
 r.entrada,
 r.saida,
 duracao(r.trabalhadas),
-duracao(r.extras)
+duracao(r.extras),
+duracaoAssinada(saldoDoRegistro(r))
 ].forEach(valor=>{
 const td=document.createElement("td");
 td.textContent=valor;
@@ -537,6 +621,7 @@ const volume=contextoAudio.createGain();
 oscilador.type="sine";
 oscilador.frequency.setValueAtTime(880,contextoAudio.currentTime);
 oscilador.frequency.setValueAtTime(660,contextoAudio.currentTime+0.22);
+
 volume.gain.setValueAtTime(0.001,contextoAudio.currentTime);
 volume.gain.linearRampToValueAtTime(0.22,contextoAudio.currentTime+0.04);
 volume.gain.setValueAtTime(0.22,contextoAudio.currentTime+0.28);
@@ -602,12 +687,16 @@ $("statusAviso").textContent=
 mensagem || "Alarme sonoro interrompido.";
 }
 
-function calcularDataAlerta(data,entrada,jornada,intervalo){
+function calcularDataAlerta(data,entrada,jornada,intervalo,saldoAnterior){
 const [ano,mes,dia]=data.split("-").map(Number);
+
 const alvo=new Date(ano,mes-1,dia);
 
 alvo.setHours(0,0,0,0);
-alvo.setMinutes(minutos(entrada)+jornada+intervalo-10);
+
+alvo.setMinutes(
+minutos(entrada)+jornada+intervalo-saldoAnterior-10
+);
 
 return alvo;
 }
@@ -616,13 +705,17 @@ function verificarAlerta(){
 if(!avisoAtivo)return;
 
 const data=$("data").value;
+
 if(data!==hojeLocal())return;
+
+const saldoAnterior=obterSaldoAnterior(data);
 
 const alvo=calcularDataAlerta(
 data,
 $("entrada").value,
 minutos($("jornada").value),
-minutos($("intervalo").value)
+minutos($("intervalo").value),
+saldoAnterior
 );
 
 const agora=new Date();
@@ -634,13 +727,14 @@ ultimoAviso=chave;
 
 if(Notification.permission==="granted"){
 new Notification("Minha Jornada",{
-body:"Faltam 10 minutos para completar sua jornada."
+body:"Faltam 10 minutos para a saída ajustada pelo saldo acumulado."
 });
 }
 
 iniciarAlarme();
+
 $("statusAviso").textContent=
-"Aviso de conclusão da jornada emitido.";
+"Aviso de saída ajustada emitido.";
 }
 }
 
@@ -648,6 +742,7 @@ async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
 const dataEntrada=$("data").value;
+
 if(dataEntrada!==hojeLocal())return;
 
 const entrada=$("entrada").value;
@@ -725,11 +820,14 @@ $("planoAtual").textContent="Plano de teste";
 if(agora<fim){
 $("statusPlano").textContent="Teste ativo";
 $("periodoTeste").textContent=`${dias} dia(s) restante(s)`;
+
 $("detalhePlano").textContent=
 `Teste iniciado em ${new Date(inicio).toLocaleDateString("pt-BR")}. Término previsto: ${new Date(fim).toLocaleDateString("pt-BR")}. Não há cobrança nesta etapa.`;
+
 }else{
 $("statusPlano").textContent="Período de teste encerrado";
 $("periodoTeste").textContent="7 dias concluídos";
+
 $("detalhePlano").textContent=
 "O acesso não será bloqueado nesta etapa. A contratação e a cobrança ainda não estão implementadas.";
 }
@@ -769,7 +867,14 @@ function exportarCSV(){
 const registros=carregarRegistros();
 
 const linhas=[
-["Data","Entrada","Saída","Horas trabalhadas","Horas extras"]
+[
+"Data",
+"Entrada",
+"Saída",
+"Horas trabalhadas",
+"Horas extras",
+"Saldo do dia"
+]
 ];
 
 Object.values(registros)
@@ -781,7 +886,8 @@ r.data,
 r.entrada,
 r.saida,
 duracao(r.trabalhadas),
-duracao(r.extras)
+duracao(r.extras),
+duracaoAssinada(saldoDoRegistro(r))
 ]);
 });
 
@@ -798,6 +904,7 @@ const link=document.createElement("a");
 
 link.href=url;
 link.download="minha-jornada.csv";
+
 document.body.appendChild(link);
 link.click();
 link.remove();
@@ -860,24 +967,30 @@ usuario=credencial.user;
 
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
+
 }catch(erroSW){
 console.error("Falha ao registrar Service Worker:",erroSW);
+
 $("statusAviso").textContent=
 "Firebase conectado, mas o registro das notificações falhou.";
 }
 
 try{
 await inicializarPlanoTeste();
+
 }catch(erroPlano){
 console.error("Falha ao inicializar plano de teste:",erroPlano);
+
 $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
 try{
 await sincronizarConfiguracaoPush();
+
 }catch(erroSincronizacao){
 console.error("Falha ao sincronizar configuração push:",erroSincronizacao);
+
 $("statusAviso").textContent=
 "Não foi possível atualizar a data da jornada no Firebase.";
 }
@@ -927,6 +1040,7 @@ calcular();
 
 salvarConfiguracaoPush().catch(erro=>{
 console.error("Erro ao salvar configuração push:",erro);
+
 $("statusAviso").textContent=
 "Não foi possível salvar a configuração no Firebase.";
 });
