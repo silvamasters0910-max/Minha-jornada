@@ -210,7 +210,6 @@ let registroSW = null;
 let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
-let sincronizacaoDisponivel = false;
 
 function hojeLocal(){
 const d = new Date();
@@ -245,6 +244,7 @@ return dados && typeof dados==="object" && !Array.isArray(dados)
 }catch{
 return {};
 }
+
 }
 
 function salvarRegistros(registros){
@@ -323,9 +323,9 @@ const registros=carregarRegistros();
 registros[dados.data]={
 data:dados.data,
 entrada:dados.entrada,
-saida,
 jornada:dados.jornada,
 intervalo:dados.intervalo,
+saida,
 trabalhadas,
 extras
 };
@@ -350,11 +350,24 @@ return;
 
 $("saidaReal").value=registro.saida;
 
-$("resultadoRegistro").innerHTML=
-`Entrada: <strong>${registro.entrada}</strong><br>`+
-`Saída real: <strong>${registro.saida}</strong><br>`+
-`Horas trabalhadas: <strong>${duracao(registro.trabalhadas)}</strong><br>`+
-`Horas extras: <strong>${duracao(registro.extras)}</strong>`;
+$("resultadoRegistro").textContent="";
+
+const campos=[
+["Entrada: ",registro.entrada],
+["Saída real: ",registro.saida],
+["Horas trabalhadas: ",duracao(registro.trabalhadas)],
+["Horas extras: ",duracao(registro.extras)]
+];
+
+campos.forEach(([rotulo,valor])=>{
+const linha=document.createElement("div");
+linha.textContent=rotulo+valor;
+const forte=document.createElement("strong");
+forte.textContent=valor;
+linha.textContent=rotulo;
+linha.appendChild(forte);
+$("resultadoRegistro").appendChild(linha);
+});
 }
 
 function carregarConfiguracaoDoDia(){
@@ -524,24 +537,95 @@ $("statusAviso").textContent="Aviso de conclusão da jornada emitido.";
 }
 }
 
+/*
+  Salva a configuração da jornada atual no Firestore.
+  A data enviada é a data selecionada, desde que seja hoje.
+  O token anterior é preservado quando não há novo token.
+*/
 async function salvarConfiguracaoPush(){
-if(!usuario || !tokenPush || !db)return;
-if($("data").value!==hojeLocal())return;
+if(!usuario || !db)return;
+
+const dataEntrada=$("data").value;
+
+if(dataEntrada!==hojeLocal())return;
 
 const entrada=$("entrada").value;
 const jornada=minutos($("jornada").value);
 const intervalo=minutos($("intervalo").value);
 
-await setDoc(doc(db,"devices",usuario.uid),{
-token:tokenPush,
+if(!entrada || !/^\d{2}:\d{2}$/.test(entrada)){
+return;
+}
+
+const referencia=doc(db,"devices",usuario.uid);
+const existente=await getDoc(referencia);
+
+const dadosExistentes=existente.exists()
+? existente.data()
+: {};
+
+const tokenAtual=tokenPush || dadosExistentes.token;
+
+if(!tokenAtual)return;
+
+await setDoc(referencia,{
+token:tokenAtual,
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
-entryDate:hojeLocal(),
+entryDate:dataEntrada,
 enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
 updatedAt:new Date().toISOString()
 },{merge:true});
+
+console.log("Configuração da jornada sincronizada com o Firebase.");
+}
+
+/*
+  Recupera a configuração já cadastrada no Firebase.
+  Preserva o token existente e atualiza entryDate para hoje.
+*/
+async function sincronizarConfiguracaoPush(){
+if(!usuario || !db)return;
+
+const referencia=doc(db,"devices",usuario.uid);
+const resultado=await getDoc(referencia);
+
+if(!resultado.exists())return;
+
+const dados=resultado.data();
+
+if(dados.enabled!==true || !dados.token)return;
+
+/* Recupera os horários anteriormente cadastrados. */
+if(typeof dados.entry==="string" &&
+/^\d{2}:\d{2}$/.test(dados.entry)){
+$("entrada").value=dados.entry;
+}
+
+if(Number.isFinite(Number(dados.jornadaMinutes)) &&
+Number(dados.jornadaMinutes)>0){
+$("jornada").value=horario(Number(dados.jornadaMinutes));
+}
+
+if(Number.isFinite(Number(dados.intervalMinutes)) &&
+Number(dados.intervalMinutes)>=0){
+$("intervalo").value=horario(Number(dados.intervalMinutes));
+}
+
+/* Atualiza somente a data e a marca de atualização. */
+await setDoc(referencia,{
+entryDate:hojeLocal(),
+updatedAt:new Date().toISOString()
+},{merge:true});
+
+calcular();
+
+$("statusAviso").textContent=
+"Dispositivo registrado no Firebase. Data da jornada sincronizada.";
+
+console.log("Data da jornada atualizada no Firebase:",hojeLocal());
 }
 
 function atualizarTelaPlano(inicio,fim){
@@ -553,8 +637,7 @@ $("planoAtual").textContent="Plano de teste";
 
 if(agora<fim){
 $("statusPlano").textContent="Teste ativo";
-$("periodoTeste").textContent=
-`${dias} dia(s) restante(s)`;
+$("periodoTeste").textContent=`${dias} dia(s) restante(s)`;
 $("detalhePlano").textContent=
 `Teste iniciado em ${new Date(inicio).toLocaleDateString("pt-BR")}. Término previsto: ${new Date(fim).toLocaleDateString("pt-BR")}. Não há cobrança nesta etapa.`;
 }else{
@@ -681,8 +764,6 @@ db=getFirestore(appFirebase);
 const credencial=await signInAnonymously(auth);
 usuario=credencial.user;
 
-sincronizacaoDisponivel=true;
-
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
 }catch(erroSW){
@@ -699,12 +780,24 @@ $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
+/*
+  Sincroniza a data da jornada existente sem apagar
+  o token nem substituir os horários já cadastrados.
+*/
+try{
+await sincronizarConfiguracaoPush();
+}catch(erroSincronizacao){
+console.error("Falha ao sincronizar configuração push:",erroSincronizacao);
+$("statusAviso").textContent=
+"Não foi possível atualizar a data da jornada no Firebase.";
+}
+
 if(registroSW && await isSupported()){
 messaging=getMessaging(appFirebase);
 
 onMessage(messaging,payload=>{
-const titulo=payload.notification?.title||"Minha Jornada";
-const corpo=payload.notification?.body||"Aviso de jornada.";
+const titulo=payload.notification?.title||payload.data?.title||"Minha Jornada";
+const corpo=payload.notification?.body||payload.data?.body||"Aviso de jornada.";
 
 $("statusAviso").textContent=`${titulo}: ${corpo}`;
 tocarAlerta();
@@ -712,7 +805,6 @@ tocarAlerta();
 }
 
 }catch(erro){
-sincronizacaoDisponivel=false;
 console.error("Falha na inicialização Firebase:",erro);
 
 $("statusAviso").textContent=
@@ -735,6 +827,8 @@ $(id).addEventListener("change",()=>{
 calcular();
 salvarConfiguracaoPush().catch(erro=>{
 console.error("Erro ao salvar configuração push:",erro);
+$("statusAviso").textContent=
+"Não foi possível salvar a configuração no Firebase.";
 });
 });
 });
