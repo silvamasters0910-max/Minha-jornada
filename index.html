@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#173b57">
 <title>Minha Jornada</title>
 <link rel="manifest" href="./manifest.webmanifest">
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;font-family:Arial,sans-serif;background:#f1f4f7;color:#243442}
@@ -42,7 +41,6 @@ body{padding:10px}
 }
 </style>
 </head>
-
 <body>
 <div class="container">
 
@@ -59,22 +57,18 @@ body{padding:10px}
 <label for="data">Data</label>
 <input type="date" id="data">
 </div>
-
 <div>
 <label for="entrada">Horário de entrada</label>
 <input type="time" id="entrada" value="07:33">
 </div>
-
 <div>
 <label for="jornada">Jornada diária</label>
 <input type="time" id="jornada" value="08:24">
 </div>
-
 <div>
 <label for="intervalo">Intervalo</label>
 <input type="time" id="intervalo" value="01:00">
 </div>
-
 <div>
 <label for="extra">Limite adicional</label>
 <input type="time" id="extra" value="01:36">
@@ -84,10 +78,8 @@ body{padding:10px}
 <div class="result">
 <p>Saída prevista, sem horas extras</p>
 <div class="big" id="saidaNormal">16:57</div>
-
 <p>Saída prevista, com adicional máximo</p>
 <div class="big" id="saidaMaxima">18:33</div>
-
 <p>Alerta de 10 minutos antes</p>
 <div class="big" id="horarioAlerta">16:47</div>
 </div>
@@ -107,12 +99,10 @@ Notificações ainda não ativadas.
 
 <section class="card">
 <h2>Registro da saída real</h2>
-
 <p class="small">
 Informe o horário em que realmente saiu. O aplicativo não substituirá
 o horário digitado pelo horário atual.
 </p>
-
 <label for="saidaReal">Horário real de saída</label>
 <input type="time" id="saidaReal">
 
@@ -127,24 +117,20 @@ Nenhuma saída registrada para esta data.
 
 <section class="card">
 <h2>Resumo semanal</h2>
-
 <div class="stat">
 Horas extras acumuladas na semana
 <strong id="totalSemanal">00h00</strong>
 </div>
-
 <div class="stat">
 Dia mais próximo de 10 horas trabalhadas
 <strong id="diaDezHoras">Nenhum registro</strong>
 <span class="small" id="detalheDezHoras"></span>
 </div>
-
 <p class="small" id="periodoSemana"></p>
 </section>
 
 <section class="card">
 <h2>Histórico diário</h2>
-
 <div class="table-wrap">
 <table>
 <thead>
@@ -156,13 +142,11 @@ Dia mais próximo de 10 horas trabalhadas
 <th>Extras</th>
 </tr>
 </thead>
-
 <tbody id="historico">
 <tr><td colspan="5">Nenhum registro.</td></tr>
 </tbody>
 </table>
 </div>
-
 <button class="secondary" id="exportar">
 Exportar histórico CSV
 </button>
@@ -170,22 +154,18 @@ Exportar histórico CSV
 
 <section class="card">
 <h2>Plano de acesso</h2>
-
 <div class="stat">
 Plano atual
 <strong id="planoAtual">Plano de teste</strong>
 </div>
-
 <div class="stat">
 Situação
 <strong id="statusPlano">Aguardando inicialização</strong>
 </div>
-
 <div class="stat">
 Período de teste
 <strong id="periodoTeste">7 dias gratuitos</strong>
 </div>
-
 <p class="small" id="detalhePlano">
 O plano de teste não realiza cobranças nesta etapa.
 </p>
@@ -193,7 +173,6 @@ O plano de teste não realiza cobranças nesta etapa.
 
 <section class="card">
 <h2>Sobre os registros</h2>
-
 <p class="small">
 O histórico diário fica armazenado no navegador deste aparelho.
 Limpar os dados do navegador pode apagar o histórico.
@@ -208,7 +187,6 @@ Recomenda-se exportar o CSV periodicamente.
 
 import { initializeApp } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-
 import { getAuth, signInAnonymously } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
@@ -223,7 +201,6 @@ getMessaging, getToken, isSupported, onMessage
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const $ = id => document.getElementById(id);
-
 const CHAVE = "minhaJornada_registros_v1";
 const DURACAO_TESTE_DIAS = 7;
 const MILISSEGUNDOS_DIA = 24 * 60 * 60 * 1000;
@@ -258,43 +235,34 @@ let alarmeAtivo = false;
 
 function hojeLocal(){
 const d = new Date();
-
 return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
 function minutos(hora){
 if(!hora || !/^\d{2}:\d{2}$/.test(hora)) return 0;
-
 const [h,m] = hora.split(":").map(Number);
-
 if(h>23 || m>59) return 0;
-
 return h*60+m;
 }
 
 function horario(total){
 total=((total%1440)+1440)%1440;
-
 return String(Math.floor(total/60)).padStart(2,"0")+":"+
 String(total%60).padStart(2,"0");
 }
 
 function duracao(total){
 total=Math.max(0,Math.floor(Number(total)||0));
-
 const h=Math.floor(total/60);
 const m=total%60;
-
 return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
 }
 
 function carregarRegistros(){
 try{
 const dados=JSON.parse(localStorage.getItem(CHAVE));
-
 return dados && typeof dados==="object" && !Array.isArray(dados)
 ? dados : {};
-
 }catch{
 return {};
 }
@@ -341,6 +309,7 @@ Number.isFinite(Number(r.trabalhadas)) &&
 Number.isFinite(Number(r.extras));
 }
 
+/* Registra a saída e limpa o campo após salvar. */
 function registrarSaida(){
 const dados=obterDadosDia();
 const saida=$("saidaReal").value;
@@ -362,7 +331,6 @@ return;
 }
 
 let trabalhadas=minutos(saida)-minutos(dados.entrada)-dados.intervalo;
-
 if(trabalhadas<0) trabalhadas+=1440;
 
 if(trabalhadas<=0 || trabalhadas>1440){
@@ -378,31 +346,41 @@ data:dados.data,
 entrada:dados.entrada,
 jornada:dados.jornada,
 intervalo:dados.intervalo,
-saida,
-trabalhadas,
-extras
+saida:saida,
+trabalhadas:trabalhadas,
+extras:extras
 };
 
+try{
 salvarRegistros(registros);
+}catch(erro){
+console.error("Erro ao salvar registro:",erro);
+alert("Não foi possível salvar o registro. Verifique o espaço disponível no navegador.");
+return;
+}
 
 mostrarRegistro();
 atualizarResumo();
 
+/* Limpa somente o campo de saída real. */
+$("saidaReal").value="";
+
 alert("Saída registrada com sucesso.");
 }
 
+/* Mostra os dados salvos sem preencher novamente o campo de entrada. */
 function mostrarRegistro(){
 const registros=carregarRegistros();
 const data=$("data").value;
 const registro=registros[data];
 
-if(!registro || !registroValido(registro)){
 $("saidaReal").value="";
+
+if(!registro || !registroValido(registro)){
 $("resultadoRegistro").textContent="Nenhuma saída registrada para esta data.";
 return;
 }
 
-$("saidaReal").value=registro.saida;
 $("resultadoRegistro").textContent="";
 
 const campos=[
@@ -414,7 +392,6 @@ const campos=[
 
 campos.forEach(([rotulo,valor])=>{
 const linha=document.createElement("div");
-
 linha.textContent=rotulo;
 
 const forte=document.createElement("strong");
@@ -433,10 +410,10 @@ if(registro && registroValido(registro)){
 $("entrada").value=registro.entrada;
 $("jornada").value=horario(registro.jornada);
 $("intervalo").value=horario(registro.intervalo);
-$("saidaReal").value=registro.saida;
-}else{
-$("saidaReal").value="";
 }
+
+/* Nunca recupera a saída salva para dentro do campo de digitação. */
+$("saidaReal").value="";
 
 calcular();
 mostrarRegistro();
@@ -462,7 +439,6 @@ String(d.getDate()).padStart(2,"0");
 function atualizarResumo(){
 const registros=carregarRegistros();
 const dataSelecionada=$("data").value||hojeLocal();
-
 const inicio=inicioSemana(dataSelecionada);
 const fim=new Date(inicio);
 
@@ -499,10 +475,8 @@ $("totalSemanal").textContent=duracao(totalExtras);
 
 if(maisProximo){
 $("diaDezHoras").textContent=maisProximo.data.split("-").reverse().join("/");
-
 $("detalheDezHoras").textContent=
 `${duracao(maisProximo.trabalhadas)} trabalhadas. Diferença para 10h: ${duracao(menorDistancia)}.`;
-
 }else{
 $("diaDezHoras").textContent="Nenhum registro";
 $("detalheDezHoras").textContent="";
@@ -535,8 +509,7 @@ corpo.appendChild(tr);
 });
 }
 
-/* Alarme sonoro automático com duração máxima de 2 minutos */
-
+/* Alarme sonoro automático com duração máxima de 2 minutos. */
 async function prepararAudio(){
 const AudioContext=window.AudioContext||window.webkitAudioContext;
 
@@ -561,10 +534,8 @@ const oscilador=contextoAudio.createOscillator();
 const volume=contextoAudio.createGain();
 
 oscilador.type="sine";
-
 oscilador.frequency.setValueAtTime(880,contextoAudio.currentTime);
 oscilador.frequency.setValueAtTime(660,contextoAudio.currentTime+0.22);
-
 volume.gain.setValueAtTime(0.001,contextoAudio.currentTime);
 volume.gain.linearRampToValueAtTime(0.22,contextoAudio.currentTime+0.04);
 volume.gain.setValueAtTime(0.22,contextoAudio.currentTime+0.28);
@@ -588,7 +559,6 @@ await prepararAudio();
 if(alarmeAtivo)return;
 
 alarmeAtivo=true;
-
 emitirPulso();
 
 intervaloAlarme=setInterval(()=>{
@@ -645,7 +615,6 @@ function verificarAlerta(){
 if(!avisoAtivo)return;
 
 const data=$("data").value;
-
 if(data!==hojeLocal())return;
 
 const alvo=calcularDataAlerta(
@@ -669,19 +638,16 @@ body:"Faltam 10 minutos para completar sua jornada."
 }
 
 iniciarAlarme();
-
 $("statusAviso").textContent=
 "Aviso de conclusão da jornada emitido.";
 }
 }
 
 /* Salva a configuração no Firebase sem apagar os campos existentes. */
-
 async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
 const dataEntrada=$("data").value;
-
 if(dataEntrada!==hojeLocal())return;
 
 const entrada=$("entrada").value;
@@ -712,7 +678,6 @@ console.log("Configuração da jornada sincronizada com o Firebase.");
 }
 
 /* Recupera a configuração já cadastrada no Firebase. */
-
 async function sincronizarConfiguracaoPush(){
 if(!usuario || !db)return;
 
@@ -751,8 +716,7 @@ $("statusAviso").textContent=
 "Dispositivo registrado no Firebase. Data da jornada sincronizada.";
 }
 
-/* Plano de teste gratuito de 7 dias. Mantido. */
-
+/* Plano de teste gratuito de 7 dias. */
 function atualizarTelaPlano(inicio,fim){
 const agora=Date.now();
 const restante=Math.max(0,fim-agora);
@@ -763,14 +727,11 @@ $("planoAtual").textContent="Plano de teste";
 if(agora<fim){
 $("statusPlano").textContent="Teste ativo";
 $("periodoTeste").textContent=`${dias} dia(s) restante(s)`;
-
 $("detalhePlano").textContent=
 `Teste iniciado em ${new Date(inicio).toLocaleDateString("pt-BR")}. Término previsto: ${new Date(fim).toLocaleDateString("pt-BR")}. Não há cobrança nesta etapa.`;
-
 }else{
 $("statusPlano").textContent="Período de teste encerrado";
 $("periodoTeste").textContent="7 dias concluídos";
-
 $("detalhePlano").textContent=
 "O acesso não será bloqueado nesta etapa. A contratação e a cobrança ainda não estão implementadas.";
 }
@@ -806,8 +767,7 @@ createdAt:new Date().toISOString()
 atualizarTelaPlano(inicio,fim);
 }
 
-/* Exportação do histórico */
-
+/* Exportação do histórico. */
 function exportarCSV(){
 const registros=carregarRegistros();
 
@@ -841,7 +801,6 @@ const link=document.createElement("a");
 
 link.href=url;
 link.download="minha-jornada.csv";
-
 document.body.appendChild(link);
 link.click();
 link.remove();
@@ -850,7 +809,6 @@ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 /* Ativação das notificações e liberação do áudio. */
-
 async function ativarAviso(){
 try{
 if(!("Notification" in window)){
@@ -891,7 +849,6 @@ $("statusAviso").textContent=
 
 }catch(erro){
 $("statusAviso").textContent=erro.message;
-
 console.error("Erro ao ativar notificações:",erro);
 }
 }
@@ -907,32 +864,25 @@ usuario=credencial.user;
 
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
-
 }catch(erroSW){
 console.error("Falha ao registrar Service Worker:",erroSW);
-
 $("statusAviso").textContent=
 "Firebase conectado, mas o registro das notificações falhou.";
 }
 
 try{
 await inicializarPlanoTeste();
-
 }catch(erroPlano){
 console.error("Falha ao inicializar plano de teste:",erroPlano);
-
 $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
 /* Sincroniza a data sem apagar token ou horários. */
-
 try{
 await sincronizarConfiguracaoPush();
-
 }catch(erroSincronizacao){
 console.error("Falha ao sincronizar configuração push:",erroSincronizacao);
-
 $("statusAviso").textContent=
 "Não foi possível atualizar a data da jornada no Firebase.";
 }
@@ -968,9 +918,11 @@ $("detalhePlano").textContent=
 }
 }
 
-/* Inicialização da tela */
-
+/* Inicialização da tela. */
 $("data").value=hojeLocal();
+
+/* Campo de saída começa vazio ao abrir o aplicativo. */
+$("saidaReal").value="";
 
 $("entrada").addEventListener("input",calcular);
 $("jornada").addEventListener("input",calcular);
@@ -983,7 +935,6 @@ calcular();
 
 salvarConfiguracaoPush().catch(erro=>{
 console.error("Erro ao salvar configuração push:",erro);
-
 $("statusAviso").textContent=
 "Não foi possível salvar a configuração no Firebase.";
 });
@@ -1005,7 +956,6 @@ setInterval(verificarAlerta,1000);
 calcular();
 mostrarRegistro();
 atualizarResumo();
-
 iniciarFirebase();
 </script>
 </body>
