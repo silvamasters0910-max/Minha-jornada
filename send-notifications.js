@@ -1,4 +1,3 @@
-
 import admin from "firebase-admin";
 
 admin.initializeApp({
@@ -46,7 +45,6 @@ function validarData(data) {
 
   const [ano, mes, dia] = data.split("-").map(Number);
   const d = new Date(Date.UTC(ano, mes - 1, dia));
-
   return d.getUTCFullYear() === ano &&
     d.getUTCMonth() === mes - 1 &&
     d.getUTCDate() === dia;
@@ -137,7 +135,6 @@ async function reservarEnvio(ref, chaveAlerta) {
 async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-
     if (!atual.exists) return;
 
     const dados = atual.data();
@@ -156,7 +153,6 @@ async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
 async function liberarReserva(ref, chaveAlerta) {
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-
     if (!atual.exists) return;
 
     if (atual.data().alertClaim?.key !== chaveAlerta) return;
@@ -189,7 +185,6 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
   const chaveAlerta = alerta.chaveAlerta;
 
   const autorizado = await reservarEnvio(ref, chaveAlerta);
-
   if (!autorizado) {
     console.log(`Envio não autorizado ou já realizado: ${documento.id}`);
     return false;
