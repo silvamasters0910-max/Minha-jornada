@@ -488,8 +488,8 @@ items[el.dataset.index][el.dataset.field]=el.value;
 saveChanges();
 }
 });
-$("taskMonth").value=changes.selectedMonth||localToday().slice(0,7);
-$("taskMonth").addEventListener("change",()=>{changes.selectedMonth=$("taskMonth").value;saveChanges()});
+$("taskMonth").value=localToday().slice(0,7);
+$("taskMonth").addEventListener("change",render);
 $("logDate").value=localToday();
 $("logDate").addEventListener("change",renderDaily);
 $("taskSearch").addEventListener("input",renderTasks);
