@@ -196,10 +196,8 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
 
     await messaging.send({
       token: dispositivo.token,
-      notification: {
-        title: titulo,
-        body: corpo
-      },
+      // Data-only: o Service Worker exibe a notificação em segundo plano.
+      // Não enviar notification/webpush.notification para evitar duplicidade.
       data: {
         title: titulo,
         body: corpo,
@@ -211,15 +209,6 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
         headers: {
           Urgency: "high",
           TTL: "3600"
-        },
-        notification: {
-          title: titulo,
-          body: corpo,
-          tag,
-          renotify: false
-        },
-        fcmOptions: {
-          link: linkApp
         }
       }
     });
