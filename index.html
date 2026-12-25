@@ -105,6 +105,7 @@ Parar alarme sonoro
 <div class="status" id="statusAviso">
 Notificações ainda não ativadas.
 </div>
+<p class="small" id="idDispositivo">Identificador do dispositivo: aguardando Firebase.</p>
 </section>
 
 <section class="card">
@@ -1106,6 +1107,7 @@ db=getFirestore(appFirebase);
 
 const credencial=await signInAnonymously(auth);
 usuario=credencial.user;
+$("idDispositivo").textContent="Identificador deste aparelho: "+usuario.uid;
 
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
