@@ -49,6 +49,7 @@ td input[type=date]{min-width:145px}
 canvas{display:block;width:100%;height:190px}
 .late-text{color:#a93226;font-weight:bold}
 .action-input{min-width:220px;width:100%;padding:8px;border:1px solid #cbd5df;border-radius:6px}
+.frequency-group th{background:#e7eef3;color:#173b57;font-size:13px;padding:8px}
 [hidden]{display:none!important}
 @media(max-width:600px){body{padding:9px}.card{padding:14px}header{padding:18px}.kr-head{display:block}}
 </style>
@@ -152,7 +153,7 @@ canvas{display:block;width:100%;height:190px}
 
 <div class="card">
 <h2>Checagens (Referência)</h2>
-<p class="small">A aba contém recomendações de frequência. Onde a própria planilha diz “Sugestão; confirmar no procedimento”, valide a frequência no procedimento aplicável antes de adotá-la.</p>
+<p class="small">Organizado por frequência: diária, semanal, quinzenal, mensal, bimestral, trimestral, semestral e anual. Atividades “sob demanda” ficam separadas. Frequências ausentes ou indicadas como “mês a definir” aparecem no fim para programação e validação — não foram presumidas. Não há atividade bimestral definida na planilha recebida. Onde a planilha diz “Sugestão; confirmar no procedimento”, valide a periodicidade no procedimento aplicável.</p>
 <div class="grid" id="checkStats"></div>
 <label for="checkSearch">Filtrar checagens</label>
 <input id="checkSearch" type="search" placeholder="Buscar item, método ou frequência" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
@@ -211,6 +212,27 @@ const month=taskMonth();
 return changes.taskDeadlinesByMonth?.[month]?.[i]??shiftDateToMonth(original,month);
 }
 function checkFrequency(i){return changes.checks?.[i]?.frequency??DATA.checks[i].frequency}
+function frequencyGroup(frequency){
+const value=String(frequency||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+if(value.includes("15 dias")||value.includes("quinzen"))return "Quinzenal";
+if(value.includes("terca a sexta")||value.includes("diari"))return "Diária";
+if(value.includes("sempre que necessario")||value.includes("quando houver necessidade")||value.includes("sob demanda"))return "Sob demanda";
+if(value.includes("seman")||value.includes("toda terca")||value.includes("toda quinta")||value.includes("toda sexta"))return "Semanal";
+if(value.includes("bimestr")||value.includes("2 meses")||value.includes("dois meses"))return "Bimestral";
+if(value.includes("trimestr")||value.includes("3 meses"))return "Trimestral";
+if(value.includes("semestr")||value.includes("6 meses"))return "Semestral";
+if(value.includes("anual")||value.includes("12 meses"))return "Anual";
+if(value.includes("mensal")||value==="mensal")return "Mensal";
+return "Frequência a definir";
+}
+const FREQUENCY_ORDER=["Diária","Semanal","Quinzenal","Mensal","Bimestral","Trimestral","Semestral","Anual","Sob demanda","Frequência a definir"];
+function sortedChecks(){
+return DATA.checks.map((check,index)=>({check,index,group:frequencyGroup(checkFrequency(index))}))
+.sort((a,b)=>FREQUENCY_ORDER.indexOf(a.group)-FREQUENCY_ORDER.indexOf(b.group)||a.index-b.index);
+}
+function frequencyGroupRow(group,columns){
+return `<tr class="frequency-group"><th colspan="${columns}" scope="colgroup">${esc(group)}</th></tr>`;
+}
 function checkNextDate(i,check,override){
 const manuallySet=override.nextManual??Boolean(override.next);
 return nextReferenceDate(check,override.last??check.last,manuallySet?override.next:"",checkFrequency(i));
@@ -283,14 +305,17 @@ return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}<
 function renderChecks(){
 const search=$("checkSearch").value.trim().toLocaleLowerCase("pt-BR");
 $("checkStats").innerHTML=`<div class="stat"><span>Atividades de referência</span><strong>${DATA.checks.length}</strong></div><div class="stat"><span>Próximas datas preenchidas</span><strong>${DATA.checks.filter((c,i)=>Boolean(checkNextDate(i,c,changes.checks?.[i]||{}))).length}</strong></div><div class="stat"><span>Registro de execução</span><strong>Diário</strong></div>`;
-$("checkRows").innerHTML=DATA.checks.map((c,i)=>{
+let referenceGroup="";
+$("checkRows").innerHTML=sortedChecks().map(({check:c,index:i,group})=>{
 const override=changes.checks?.[i]||{};
 const frequency=checkFrequency(i);
 const hay=[...Object.values(c),frequency].join(" ").toLocaleLowerCase("pt-BR");
 if(search&&!hay.includes(search))return "";
 const last=override.last??c.last;
 const next=checkNextDate(i,c,override);
-return `<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td><input type="text" aria-label="Frequência de ${esc(c.item)}" data-kind="check-text" data-field="frequency" data-index="${i}" value="${esc(frequency)}"></td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td><input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(next)}"></td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
+const header=group!==referenceGroup?frequencyGroupRow(group,7):"";
+referenceGroup=group;
+return `${header}<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td><input type="text" aria-label="Frequência de ${esc(c.item)}" data-kind="check-text" data-field="frequency" data-index="${i}" value="${esc(frequency)}"></td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td><input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(next)}"></td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
 }).join("");
 }
 function localToday(){
@@ -380,11 +405,14 @@ $("dailyStats").innerHTML=
 `<div class="stat"><span>Sem registro</span><strong>${unreported}</strong></div>`+
 `<div class="stat"><span>Execução do dia</span><strong>${current?percent.toFixed(1).replace(".",",")+"%":"Sem registro"}</strong><div class="progress"><i style="width:${percent}%"></i></div><span>${na} não aplicável · base ${denominator}</span></div>`;
 
-$("dailyRows").innerHTML=DATA.checks.map((check,index)=>{
+let dailyGroup="";
+$("dailyRows").innerHTML=sortedChecks().map(({check,index,group})=>{
 const entry=dailyEntry(index,date);
 const age=agingFor(index,date,entry);
 const needsAction=age.days!==null;
-return `<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(checkFrequency(index))||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
+const header=group!==dailyGroup?frequencyGroupRow(group,6):"";
+dailyGroup=group;
+return `${header}<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(checkFrequency(index))||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
 }).join("");
 renderCharts(date);
 }
