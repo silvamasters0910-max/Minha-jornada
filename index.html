@@ -251,6 +251,8 @@ let registroSW = null;
 let tokenPush = null;
 let avisoAtivo = false;
 let ultimoAviso = "";
+let configuracaoEditadaPeloUsuario = false;
+let filaSincronizacaoPush = Promise.resolve();
 
 let contextoAudio = null;
 let intervaloAlarme = null;
@@ -813,7 +815,11 @@ ultimoAviso=chave;
 if("Notification" in window && Notification.permission==="granted"){
 exibirNotificacao(
 "Minha Jornada",
-"Faltam 10 minutos para a saída ajustada pelo saldo acumulado.",
+`Faltam 10 minutos para a saída ajustada às ${horario(
+minutos($("entrada").value)+
+minutos($("jornada").value)+
+minutos($("intervalo").value)-saldoAnterior
+)}.`,
 `jornada-${data}`
 ).catch(erro=>{
 console.error("Falha ao exibir a notificação local:",erro);
@@ -831,13 +837,11 @@ async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
 const dataEntrada=$("data").value;
-
 if(dataEntrada!==hojeLocal())return;
 
 const entrada=$("entrada").value;
 const jornada=minutos($("jornada").value);
 const intervalo=minutos($("intervalo").value);
-
 if(!entrada || !/^\d{2}:\d{2}$/.test(entrada))return;
 
 const saldoAnterior=obterSaldoAnterior(dataEntrada);
@@ -848,15 +852,9 @@ const horarioAlerta=horario(
 minutos(entrada)+jornada+intervalo-saldoAnterior-10
 );
 
-const referencia=doc(db,"devices",usuario.uid);
-const existente=await getDoc(referencia);
-const dadosExistentes=existente.exists()?existente.data():{};
-const tokenAtual=tokenPush || dadosExistentes.token;
-
-if(!tokenAtual)return;
-
-await setDoc(referencia,{
-token:tokenAtual,
+// Captura os valores desta edição. As gravações são enfileiradas para
+// impedir que uma gravação antiga termine depois e sobrescreva a nova.
+const configuracao={
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
@@ -867,9 +865,20 @@ alertTime:horarioAlerta,
 enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
 updatedAt:new Date().toISOString()
-},{merge:true});
+};
 
-console.log("Configuração da jornada sincronizada com o Firebase.");
+const referencia=doc(db,"devices",usuario.uid);
+const operacao=filaSincronizacaoPush.catch(()=>{}).then(async()=>{
+const existente=await getDoc(referencia);
+const dadosExistentes=existente.exists()?existente.data():{};
+const tokenAtual=tokenPush || dadosExistentes.token;
+if(!tokenAtual)return;
+await setDoc(referencia,{...configuracao,token:tokenAtual},{merge:true});
+});
+
+filaSincronizacaoPush=operacao;
+await operacao;
+console.log("Configuração da jornada sincronizada com o Firebase:",configuracao);
 }
 
 async function sincronizarConfiguracaoPush(){
@@ -910,22 +919,25 @@ throw new Error("O Firebase não retornou um token válido para este aparelho.")
 
 avisoAtivo=true;
 
+// Não substitui uma edição que a pessoa já começou a fazer no aparelho.
+// A configuração remota só restaura os campos quando a tela ainda não foi editada.
+if(!configuracaoEditadaPeloUsuario){
 if(typeof dados.entry==="string" &&
 /^\d{2}:\d{2}$/.test(dados.entry)){
 $("entrada").value=dados.entry;
 }
-
 if(Number.isFinite(Number(dados.jornadaMinutes)) &&
 Number(dados.jornadaMinutes)>0){
 $("jornada").value=horario(Number(dados.jornadaMinutes));
 }
-
 if(Number.isFinite(Number(dados.intervalMinutes)) &&
 Number(dados.intervalMinutes)>=0){
 $("intervalo").value=horario(Number(dados.intervalMinutes));
 }
+}
 
-// Atualiza token, jornada, saldo e horário de alerta no mesmo documento.
+// Recalcula com os valores efetivamente exibidos neste aparelho e grava
+// essa configuração como referência única para o envio do servidor.
 calcular();
 await salvarConfiguracaoPush();
 
@@ -1172,9 +1184,12 @@ $("detalhePlano").textContent=
 $("data").value=hojeLocal();
 $("saidaReal").value="";
 
-$("entrada").addEventListener("input",calcular);
-$("jornada").addEventListener("input",calcular);
-$("intervalo").addEventListener("input",calcular);
+["entrada","jornada","intervalo"].forEach(id=>{
+$(id).addEventListener("input",()=>{
+configuracaoEditadaPeloUsuario=true;
+calcular();
+});
+});
 $("extra").addEventListener("input",calcular);
 
 ["entrada","jornada","intervalo"].forEach(id=>{
