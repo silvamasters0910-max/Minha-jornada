@@ -82,11 +82,16 @@ function calcularAlerta(dispositivo) {
   const deslocamento = Math.floor(totalAlvo / 1440);
   const dataAlvo = adicionarDias(dataEntrada, deslocamento);
   const minutoAlvo = ((totalAlvo % 1440) + 1440) % 1440;
+  const minutoSaida = (minutoAlvo + 10) % 1440;
+  const horarioSaida =
+    String(Math.floor(minutoSaida / 60)).padStart(2, "0") + ":" +
+    String(minutoSaida % 60).padStart(2, "0");
 
   return {
     dataEntrada,
     dataAlvo,
     minutoAlvo,
+    horarioSaida,
     chaveAlerta: `${dataEntrada}-${minutoAlvo}-${dataAlvo}`
   };
 }
@@ -188,7 +193,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       token: dispositivo.token,
       data: {
         title: "Minha Jornada",
-        body: "Faltam 10 minutos para a saída ajustada pelo saldo acumulado.",
+        body: `Faltam 10 minutos para a saída ajustada às ${alerta.horarioSaida}.`,
         tag: `jornada-${alerta.dataEntrada}`,
         url: "./"
       },
