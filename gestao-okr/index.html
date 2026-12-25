@@ -102,7 +102,7 @@ canvas{display:block;width:100%;height:190px}
 <section id="tasks" class="tab-panel" hidden>
 <div class="card">
 <h2>Plano de ações e entregas</h2>
-<p class="small">Cada ação está associada ao objetivo/KR que apoia. Ao escolher outro mês, todas as atividades começam como “A fazer”; os registros de cada mês ficam separados. Os prazos do mês e as datas-meta são calculados pelas datas-base e podem ser editados sem alterar o prazo original da planilha. Concluir uma ação não altera automaticamente o valor do KR: revise e atualize o resultado medido separadamente.</p>
+<p class="small">Cada ação está associada ao objetivo/KR que apoia. Ao escolher outro mês, todas as atividades começam como “A fazer”; os registros de cada mês ficam separados. A data da última realização é carregada como referência do ciclo seguinte e sugere o prazo e a meta do novo mês. Ao marcar “Concluído”, a data de hoje é preenchida; corrija-a se a execução ocorreu em outro dia. No primeiro ciclo, informe manualmente a última realização quando souber a data; sem ela, o painel usa as datas da planilha como ponto de partida. Concluir uma ação não altera automaticamente o valor do KR.</p>
 <label for="taskMonth">Mês de acompanhamento</label>
 <input id="taskMonth" type="month" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="grid" id="taskStats"></div>
@@ -110,7 +110,7 @@ canvas{display:block;width:100%;height:190px}
 <input id="taskSearch" type="search" placeholder="Buscar por tarefa, KR, responsável ou checkpoint" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="table-wrap">
 <table>
-<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original (base)</th><th>Prazo no mês</th><th>Data-meta no mês</th><th>Status do mês</th><th>Critério de aceite</th></tr></thead>
+<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Última realização</th><th>Prazo planejado</th><th>Data-meta</th><th>Status do mês</th><th>Critério de aceite</th></tr></thead>
 <tbody id="taskRows"></tbody>
 </table>
 </div>
@@ -153,7 +153,7 @@ canvas{display:block;width:100%;height:190px}
 
 <div class="card">
 <h2>Checagens (Referência)</h2>
-<p class="small">Organizado por frequência: diária, semanal, quinzenal, mensal, bimestral, trimestral, semestral e anual. Atividades “sob demanda” ficam separadas. Frequências ausentes ou indicadas como “mês a definir” aparecem no fim para programação e validação — não foram presumidas. Não há atividade bimestral definida na planilha recebida. Onde a planilha diz “Sugestão; confirmar no procedimento”, valide a periodicidade no procedimento aplicável.</p>
+<p class="small">Organizado por frequência: diária, semanal, quinzenal, mensal, bimestral, trimestral, semestral e anual. Periodicidades escritas como “a cada 3/6 meses” são padronizadas como trimestral/semestral; quando a coluna de frequência estava vazia, foi usada uma periodicidade explícita na base (por exemplo, mensal, bimestral ou trimestral). Atividades “sob demanda” ficam separadas. Itens sem periodicidade ou com “mês a definir” aparecem no fim para programação e validação, sem presumir frequência. Onde a planilha diz “Sugestão; confirmar no procedimento”, valide a periodicidade no procedimento aplicável.</p>
 <div class="grid" id="checkStats"></div>
 <label for="checkSearch">Filtrar checagens</label>
 <input id="checkSearch" type="search" placeholder="Buscar item, método ou frequência" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
@@ -174,6 +174,15 @@ window.OKR_DATA = {"goals":{"sheet":"Dezembro 2026 - OKR","period":{"start":"202
 const DATA=window.OKR_DATA;
 const STORE="gestaoOKRDez2026Local_v1";
 const SUPPORT_TASK_IDS=new Set(["task-049","task-050"]);
+const SOURCE_FREQUENCIES={
+  "Salas/Bancadas - Descontaminação|Monitoramento de higienização":"Trimestral",
+  "Micropipetas - Inoculação|Monitoramento de higienização":"Bimestral",
+  "Micropipetas - Repique (Métodos Rápidos)|Monitoramento de higienização":"Bimestral",
+  "Refrigeradores - Recepção|Limpeza":"Mensal",
+  "Refrigeradores - Preparo/Inoculação|Limpeza":"Mensal",
+  "Refrigeradores - Meios/Almoxarifado|Limpeza":"Mensal",
+  "Refrigeradores - Repique|Limpeza":"Mensal"
+};
 const $=id=>document.getElementById(id);
 let changes=readChanges();
 function readChanges(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
@@ -201,17 +210,70 @@ const day=Number(iso.slice(8,10));
 const lastDay=new Date(Date.UTC(year,monthNumber,0)).getUTCDate();
 return `${year}-${String(monthNumber).padStart(2,"0")}-${String(Math.min(day,lastDay)).padStart(2,"0")}`;
 }
+function priorTaskRealizedDate(i,month=taskMonth()){
+const previousMonths=Object.keys(changes.realizedDatesByMonth||{}).filter(key=>key<month).sort().reverse();
+for(const previousMonth of previousMonths){
+const date=changes.realizedDatesByMonth[previousMonth]?.[i];
+if(date)return date;
+}
+return "";
+}
+function taskLastRealizedDate(i,month=taskMonth()){
+return changes.realizedDatesByMonth?.[month]?.[i]||priorTaskRealizedDate(i,month);
+}
+function taskPlanBaseDate(i,month=taskMonth()){
+const current=changes.realizedDatesByMonth?.[month]?.[i];
+return current&&current.slice(0,7)<month?current:priorTaskRealizedDate(i,month);
+}
 function taskMeta(i){
 const month=taskMonth();
-return changes.taskDatesByMonth?.[month]?.[i]??shiftDateToMonth(DATA.tasks[i].meta,month);
+const base=taskPlanBaseDate(i,month)||DATA.tasks[i].meta;
+return changes.taskDatesByMonth?.[month]?.[i]??shiftDateToMonth(base,month);
 }
 function taskMonthlyDeadline(i){
-const original=dateISO(DATA.tasks[i].originalDeadline);
-if(!original)return "";
 const month=taskMonth();
-return changes.taskDeadlinesByMonth?.[month]?.[i]??shiftDateToMonth(original,month);
+const base=taskPlanBaseDate(i,month)||DATA.tasks[i].originalDeadline;
+return changes.taskDeadlinesByMonth?.[month]?.[i]??shiftDateToMonth(base,month);
 }
-function checkFrequency(i){return changes.checks?.[i]?.frequency??DATA.checks[i].frequency}
+function standardizeFrequency(value,basis=""){
+const raw=String(value||"").trim();
+const normalized=raw.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const base=String(basis||"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+if(!raw||normalized==="mes a definir"){
+if(base==="mensal")return "Mensal";
+if(base==="bimestral")return "Bimestral";
+if(base==="trimestral")return "Trimestral";
+if(base==="semestral")return "Semestral";
+if(base==="anual")return "Anual";
+return normalized==="mes a definir"?"A definir — mês pendente":"A definir — confirmar frequência";
+}
+if(normalized.includes("15 dias")||normalized.includes("quinzen"))return "Quinzenal";
+if(normalized.includes("terca a sexta"))return "Diária — terça a sexta-feira (manhã)";
+if(normalized.includes("diari"))return "Diária";
+if(normalized.includes("sempre que necessario")||normalized.includes("quando houver necessidade")||normalized.includes("sob demanda"))return "Sob demanda";
+if(normalized.includes("quinta"))return "Semanal — quinta-feira";
+if(normalized.includes("terca"))return "Semanal — terça-feira";
+if(normalized.includes("sexta"))return "Semanal — sexta-feira";
+if(normalized.includes("seman"))return "Semanal";
+if(normalized.includes("bimestr")||normalized.includes("2 meses")||normalized.includes("dois meses"))return "Bimestral";
+if(normalized.includes("trimestr")||normalized.includes("3 meses"))return "Trimestral";
+if(normalized.includes("semestr")||normalized.includes("6 meses"))return "Semestral";
+if(normalized.includes("anual")||normalized.includes("12 meses"))return "Anual";
+if(normalized.includes("mensal"))return "Mensal";
+return raw;
+}
+function checkFrequency(i){
+const check=DATA.checks[i];
+const configured=changes.checks?.[i]?.frequency;
+const inferred=SOURCE_FREQUENCIES[`${check.item}|${check.how}`];
+if(configured!==undefined)return standardizeFrequency(configured,check.basis);
+return standardizeFrequency(check.frequency||inferred||"",check.basis);
+}
+function checkFrequencyBasis(i){
+const check=DATA.checks[i];
+if(check.basis)return check.basis;
+return SOURCE_FREQUENCIES[`${check.item}|${check.how}`]?"Periodicidade indicada na base da planilha":"";
+}
 function frequencyGroup(frequency){
 const value=String(frequency||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 if(value.includes("15 dias")||value.includes("quinzen"))return "Quinzenal";
@@ -296,10 +358,12 @@ const hay=[t.priority,t.objectiveKR,t.checkpoint,t.task,t.owner,t.originalDeadli
 if(search&&!hay.includes(search))return "";
 const meta=taskMeta(i);
 const metaField=meta?`<input type="date" aria-label="Data-meta de ${esc(t.task)}" data-kind="task-date" data-index="${i}" value="${esc(meta)}">`:"—";
+const lastRealized=taskLastRealizedDate(i);
+const lastRealizedField=`<input type="date" aria-label="Última realização de ${esc(t.task)}" data-kind="task-realized-date" data-index="${i}" value="${esc(lastRealized)}">`;
 const monthlyDeadline=taskMonthlyDeadline(i);
 const deadlineField=monthlyDeadline?`<input type="date" aria-label="Prazo no mês de ${esc(t.task)}" data-kind="task-deadline" data-index="${i}" value="${esc(monthlyDeadline)}">`:esc(t.originalDeadline)||"—";
 const frequencyTag=SUPPORT_TASK_IDS.has(t.id)?'<div class="small">Ação de apoio · ciclo mensal · fora da contagem do KR</div>':'<div class="small">Ciclo mensal · status reinicia no mês</div>';
-return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${deadlineField}</td><td>${metaField}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
+return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${lastRealizedField}</td><td>${deadlineField}</td><td>${metaField}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
 }).join("");
 }
 function renderChecks(){
@@ -315,7 +379,7 @@ const last=override.last??c.last;
 const next=checkNextDate(i,c,override);
 const header=group!==referenceGroup?frequencyGroupRow(group,7):"";
 referenceGroup=group;
-return `${header}<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td><input type="text" aria-label="Frequência de ${esc(c.item)}" data-kind="check-text" data-field="frequency" data-index="${i}" value="${esc(frequency)}"></td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td><input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(next)}"></td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
+return `${header}<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td><input type="text" aria-label="Frequência de ${esc(c.item)}" data-kind="check-text" data-field="frequency" data-index="${i}" value="${esc(frequency)}"></td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td><input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(next)}"></td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(checkFrequencyBasis(i))||"—"}</td></tr>`;
 }).join("");
 }
 function localToday(){
@@ -332,7 +396,7 @@ return Math.floor((Date.parse(`${end}T00:00:00Z`)-Date.parse(`${start}T00:00:00Z
 }
 function nextReferenceDate(check,last,manual,frequency=check.frequency){
 if(manual)return manual;
-if(frequency==="A cada 15 dias")return last?dateOffset(last,15):"";
+if(frequency==="A cada 15 dias"||frequency==="Quinzenal")return last?dateOffset(last,15):"";
 const weekday=frequency.includes("terça-feira")?2:frequency.includes("quinta-feira")?4:frequency.includes("sexta-feira")?5:null;
 if(weekday!==null){
 const today=localToday();
@@ -341,11 +405,12 @@ const current=new Date(`${from}T00:00:00Z`).getUTCDay();
 const distance=(weekday-current+7)%7;
 return dateOffset(from,distance===0&&last?7:distance);
 }
-if(frequency==="Semanal")return last?dateOffset(last,7):check.next;
-if(frequency==="Mensal"&&last){
+if(frequency==="Semanal"&&last)return dateOffset(last,7);
+const monthIntervals={"Mensal":1,"Bimestral":2,"Trimestral":3,"Semestral":6,"Anual":12};
+if(monthIntervals[frequency]&&last){
 const nextMonth=new Date(`${last}T00:00:00Z`);
 nextMonth.setUTCDate(1);
-nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
+nextMonth.setUTCMonth(nextMonth.getUTCMonth()+monthIntervals[frequency]);
 return shiftDateToMonth(last,nextMonth.toISOString().slice(0,7));
 }
 return check.next;
@@ -409,7 +474,7 @@ let dailyGroup="";
 $("dailyRows").innerHTML=sortedChecks().map(({check,index,group})=>{
 const entry=dailyEntry(index,date);
 const age=agingFor(index,date,entry);
-const needsAction=age.days!==null;
+const needsAction=age.days!==null&&entry.status!=="done"&&entry.status!=="na";
 const header=group!==dailyGroup?frequencyGroupRow(group,6):"";
 dailyGroup=group;
 return `${header}<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(checkFrequency(index))||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
@@ -498,12 +563,15 @@ const el=event.target;
 if(el.id==="taskMonth"){changes.selectedMonth=el.value;saveChanges();return}
 if(el.dataset.kind==="task"){
 const index=Number(el.dataset.index);
+const previousStatus=taskStatus(index);
 changes.monthlyTasks=changes.monthlyTasks||{};
 changes.monthlyTasks[taskMonth()]=changes.monthlyTasks[taskMonth()]||{};
 changes.monthlyTasks[taskMonth()][index]=el.value;
-changes.monthlyTasks=changes.monthlyTasks||{};
-changes.monthlyTasks[taskMonth()]=changes.monthlyTasks[taskMonth()]||{};
-changes.monthlyTasks[taskMonth()][index]=el.value;
+if(el.value==="Concluído"&&previousStatus!=="Concluído"){
+changes.realizedDatesByMonth=changes.realizedDatesByMonth||{};
+changes.realizedDatesByMonth[taskMonth()]=changes.realizedDatesByMonth[taskMonth()]||{};
+changes.realizedDatesByMonth[taskMonth()][index]=localToday();
+}
 saveChanges();
 }
 if(el.dataset.kind==="task-date"){
@@ -518,6 +586,13 @@ const index=Number(el.dataset.index);
 changes.taskDeadlinesByMonth=changes.taskDeadlinesByMonth||{};
 changes.taskDeadlinesByMonth[taskMonth()]=changes.taskDeadlinesByMonth[taskMonth()]||{};
 changes.taskDeadlinesByMonth[taskMonth()][index]=el.value;
+saveChanges();
+}
+if(el.dataset.kind==="task-realized-date"){
+const index=Number(el.dataset.index);
+changes.realizedDatesByMonth=changes.realizedDatesByMonth||{};
+changes.realizedDatesByMonth[taskMonth()]=changes.realizedDatesByMonth[taskMonth()]||{};
+changes.realizedDatesByMonth[taskMonth()][index]=el.value;
 saveChanges();
 }
 if(el.dataset.kind==="check-date"||el.dataset.kind==="check-text"){
