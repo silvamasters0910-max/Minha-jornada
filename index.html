@@ -882,14 +882,33 @@ if(!resultado.exists())return;
 
 const dados=resultado.data();
 
-if(dados.enabled!==true || !dados.token)return;
+// Só renova o token automaticamente se este aparelho já havia sido
+// cadastrado pelo usuário e a permissão do Android continua concedida.
+if(dados.enabled!==true)return;
 
-// Recupera o token e o estado real da permissão ao reabrir o PWA.
-tokenPush=dados.token;
-avisoAtivo=(
-"Notification" in window &&
-Notification.permission==="granted"
-);
+if(!("Notification" in window) || Notification.permission!=="granted"){
+avisoAtivo=false;
+$("statusAviso").textContent=
+"Dispositivo cadastrado, mas a permissão de notificações não está concedida.";
+return;
+}
+
+if(!messaging || !registroSW){
+throw new Error("Firebase Messaging ou Service Worker ainda não está pronto.");
+}
+
+// Atualiza o token deste PWA. O token pode mudar após atualização,
+// restauração ou reinstalação do navegador.
+tokenPush=await getToken(messaging,{
+vapidKey:VAPID_KEY,
+serviceWorkerRegistration:registroSW
+});
+
+if(!tokenPush){
+throw new Error("O Firebase não retornou um token válido para este aparelho.");
+}
+
+avisoAtivo=true;
 
 if(typeof dados.entry==="string" &&
 /^\d{2}:\d{2}$/.test(dados.entry)){
@@ -906,14 +925,12 @@ Number(dados.intervalMinutes)>=0){
 $("intervalo").value=horario(Number(dados.intervalMinutes));
 }
 
-// Recalcula e grava também o saldo anterior, a saída ajustada e o horário
-// do alerta para a data atual. Isso evita usar saldo antigo no envio remoto.
+// Atualiza token, jornada, saldo e horário de alerta no mesmo documento.
 calcular();
 await salvarConfiguracaoPush();
 
-$("statusAviso").textContent=avisoAtivo
-? "Notificações ativadas. Dispositivo sincronizado com o Firebase."
-: "Dispositivo registrado. Ative as notificações neste aparelho para receber os avisos.";
+$("statusAviso").textContent=
+"Notificações ativadas. Token do aparelho atualizado e configuração sincronizada.";
 }
 
 function atualizarTelaPlano(inicio,fim){
@@ -1080,6 +1097,7 @@ usuario=credencial.user;
 
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
+await navigator.serviceWorker.ready;
 
 }catch(erroSW){
 console.error("Falha ao registrar Service Worker:",erroSW);
@@ -1098,16 +1116,7 @@ $("detalhePlano").textContent=
 "Não foi possível consultar o plano de teste no Firebase.";
 }
 
-try{
-await sincronizarConfiguracaoPush();
-
-}catch(erroSincronizacao){
-console.error("Falha ao sincronizar configuração push:",erroSincronizacao);
-
-$("statusAviso").textContent=
-"Não foi possível atualizar a data da jornada no Firebase.";
-}
-
+// Inicializa Messaging antes de tentar recuperar/renovar o token.
 if(registroSW && await isSupported()){
 messaging=getMessaging(appFirebase);
 
@@ -1136,6 +1145,17 @@ console.error("Falha ao exibir a notificação FCM:",erro);
 
 iniciarAlarme();
 });
+}
+
+// Agora Messaging e o Service Worker estão prontos para sincronizar o token.
+try{
+await sincronizarConfiguracaoPush();
+
+}catch(erroSincronizacao){
+console.error("Falha ao sincronizar configuração push:",erroSincronizacao);
+
+$("statusAviso").textContent=
+"Não foi possível atualizar o token e a configuração das notificações. Use Ativar notificações neste aparelho.";
 }
 
 }catch(erro){
