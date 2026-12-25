@@ -17,7 +17,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const CACHE = "minha-jornada-v7";
+const CACHE = "minha-jornada-v8";
 const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -87,23 +87,9 @@ self.addEventListener("fetch", event => {
   })());
 });
 
-messaging.onBackgroundMessage(payload => {
-  const data = payload.data || {};
-  const title = data.title || payload.notification?.title || "Minha Jornada";
-  const body = data.body || payload.notification?.body ||
-    "Faltam 10 minutos para completar sua jornada.";
-  const tag = data.tag || "minha-jornada-aviso";
-  const destination = data.url || "./";
-
-  return self.registration.showNotification(title, {
-    body,
-    tag,
-    renotify: false,
-    silent: false,
-    vibrate: [300, 150, 300],
-    data: {url: destination}
-  });
-});
+// As mensagens de alerta agora incluem o campo "notification" do FCM.
+// O navegador/Android exibe a notificação Web Push em segundo plano.
+// Não chamar showNotification aqui evita duplicar o aviso do sistema.
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
