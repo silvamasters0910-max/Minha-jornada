@@ -1,10 +1,8 @@
-
 "use strict";
 
 importScripts(
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"
 );
-
 importScripts(
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"
 );
@@ -19,22 +17,14 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-
 const CACHE = "minha-jornada-v6";
-
-const FILES = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest"
-];
+const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
       .then(async cache => {
-        await Promise.allSettled(
-          FILES.map(file => cache.add(file))
-        );
+        await Promise.allSettled(FILES.map(file => cache.add(file)));
       })
       .then(() => self.skipWaiting())
   );
@@ -45,10 +35,7 @@ self.addEventListener("activate", event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key =>
-            key.startsWith("minha-jornada-") &&
-            key !== CACHE
-          )
+          .filter(key => key.startsWith("minha-jornada-") && key !== CACHE)
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -57,146 +44,93 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-
   if (url.origin !== self.location.origin) return;
 
-  const isPage =
-    request.mode === "navigate" ||
+  const isPage = request.mode === "navigate" ||
     request.destination === "document" ||
     url.pathname.endsWith("/index.html");
 
   if (isPage) {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response && response.ok) {
-            const copia = response.clone();
-
-            caches.open(CACHE)
-              .then(cache => cache.put(request, copia))
-              .catch(erro => {
-                console.error("Erro ao atualizar cache:", erro);
-              });
-          }
-
-          return response;
-        })
-        .catch(async () => {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
           const cache = await caches.open(CACHE);
-
-          return await cache.match(request) ||
-            await cache.match("./index.html") ||
-            new Response(
-              "Você está sem conexão. Conecte-se à internet e tente novamente.",
-              {
-                status: 503,
-                headers: {
-                  "Content-Type": "text/plain; charset=utf-8"
-                }
-              }
-            );
-        })
-    );
-
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        const cache = await caches.open(CACHE);
+        return await cache.match(request) ||
+          await cache.match("./index.html") ||
+          new Response(
+            "Você está sem conexão. Conecte-se à internet e tente novamente.",
+            {status: 503, headers: {"Content-Type": "text/plain; charset=utf-8"}}
+          );
+      }
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(request)
-      .then(cached => {
-        if (cached) return cached;
-
-        return fetch(request).then(response => {
-          if (response && response.ok) {
-            const copia = response.clone();
-
-            caches.open(CACHE)
-              .then(cache => cache.put(request, copia))
-              .catch(erro => {
-                console.error("Erro ao armazenar arquivo:", erro);
-              });
-          }
-
-          return response;
-        });
-      })
-  );
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response && response.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(request, response.clone());
+    }
+    return response;
+  })());
 });
 
 messaging.onBackgroundMessage(payload => {
-  const dados = payload.data || {};
-
-  const titulo =
-    dados.title ||
-    payload.notification?.title ||
-    "Minha Jornada";
-
-  const corpo =
-    dados.body ||
-    payload.notification?.body ||
+  const data = payload.data || {};
+  const title = data.title || payload.notification?.title || "Minha Jornada";
+  const body = data.body || payload.notification?.body ||
     "Faltam 10 minutos para completar sua jornada.";
+  const tag = data.tag || "minha-jornada-aviso";
+  const destination = data.url || "./";
 
-  const tag =
-    dados.tag ||
-    "minha-jornada-aviso";
-
-  const destino = dados.url || "./";
-  
-  return self.registration.showNotification(titulo, {
-    body: corpo,
-    icon: "./icon-192.png",
-    badge: "./icon-192.png",
+  return self.registration.showNotification(title, {
+    body,
     tag,
     renotify: false,
-    data: {
-      url: destino
-    }
+    data: {url: destination}
   });
 });
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-
-  event.waitUntil(
-    (async () => {
-      const destinoInformado =
-        event.notification.data?.url || "./";
-
-      let destino;
-
-      try {
-        destino = new URL(
-          destinoInformado,
-          self.registration.scope
-        );
-
-        if (destino.origin !== self.location.origin) {
-          destino = new URL("./", self.registration.scope);
-        }
-      } catch {
-        destino = new URL("./", self.registration.scope);
+  event.waitUntil((async () => {
+    let destination;
+    try {
+      destination = new URL(
+        event.notification.data?.url || "./",
+        self.registration.scope
+      );
+      if (destination.origin !== self.location.origin) {
+        destination = new URL("./", self.registration.scope);
       }
+    } catch {
+      destination = new URL("./", self.registration.scope);
+    }
 
-      const janelas = await self.clients.matchAll({
-        type: "window",
-        includeUncontrolled: true
-      });
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
 
-      for (const janela of janelas) {
-        if (janela.url.startsWith(self.location.origin)) {
-          if ("navigate" in janela) {
-            await janela.navigate(destino.href);
-          }
-
-          return janela.focus();
-        }
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin)) {
+        if ("navigate" in client) await client.navigate(destination.href);
+        return client.focus();
       }
+    }
 
-      return self.clients.openWindow(destino.href);
-    })()
-  );
+    return self.clients.openWindow(destination.href);
+  })());
 });
