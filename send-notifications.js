@@ -7,7 +7,9 @@ admin.initializeApp({
 const db = admin.firestore();
 const messaging = admin.messaging();
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
-const JANELA_ENVIO_MINUTOS = 9;
+// Tolera atrasos do agendamento gratuito do GitHub Actions.
+// O alerta pode chegar atrasado, mas reduz a chance de ser descartado.
+const JANELA_ENVIO_MINUTOS = 20;
 const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
 
 function obterHorarioLocal(timezone) {
