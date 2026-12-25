@@ -9,7 +9,7 @@ const db = admin.firestore();
 const messaging = admin.messaging();
 
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
-const JANELA_ENVIO_MINUTOS = 4;
+const JANELA_ENVIO_MINUTOS = 9;
 const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
 
 function obterHorarioLocal(timezone) {
@@ -66,8 +66,9 @@ function calcularAlerta(dispositivo) {
   const entrada = dispositivo.entry;
   const jornada = Number(dispositivo.jornadaMinutes);
   const intervalo = Number(dispositivo.intervalMinutes);
+  const saldoAnterior = Number(dispositivo.balanceBeforeMinutes ?? 0);
   const dataEntrada = dispositivo.entryDate;
-
+  
   if (!validarHora(entrada)) return null;
   if (!validarData(dataEntrada)) return null;
 
@@ -83,7 +84,7 @@ function calcularAlerta(dispositivo) {
   const [hora, minuto] = entrada.split(":").map(Number);
 
   const totalAlvo =
-    hora * 60 + minuto + jornada + intervalo - 10;
+    hora * 60 + minuto + jornada + intervalo - saldoAnterior - 10;
 
   const deslocamento = Math.floor(totalAlvo / 1440);
   const dataAlvo = adicionarDias(dataEntrada, deslocamento);
