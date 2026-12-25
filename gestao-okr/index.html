@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b57">
+<title>Gestão OKR — Laboratório</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#243442;background:#f1f4f7;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;padding:16px}
+.wrap{max-width:1180px;margin:auto}
+header{background:#173b57;color:#fff;padding:22px;border-radius:14px;margin-bottom:16px}
+header h1{margin:0 0 6px;font-size:25px}
+header p{margin:0;color:#e5edf3}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,select,input{font:inherit}
+button{border:0;border-radius:8px;padding:11px 14px;cursor:pointer}
+.tab{background:#e5edf3;color:#173b57;font-weight:bold}
+.tab[aria-selected="true"]{background:#176b49;color:white}
+.card{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 8px #0000000d;margin-bottom:14px}
+h2{color:#173b57;font-size:19px;margin:0 0 14px}
+h3{color:#173b57;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{background:#edf4f8;border-radius:9px;padding:14px}
+.stat span{font-size:13px;color:#526575}
+.stat strong{display:block;color:#173b57;font-size:24px;margin-top:6px}
+.progress{height:9px;background:#dce6ec;border-radius:9px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:#176b49}
+.warning{padding:13px;border-radius:8px;background:#fff2d6;border-left:4px solid #d18a00;line-height:1.45}
+.notice{padding:12px;border-radius:8px;background:#edf4f8;font-size:13px;line-height:1.5}
+.next{border-left:4px solid #176b49;background:#f7f9fa;padding:12px;margin:8px 0;border-radius:8px}
+.next.late{border-color:#c0392b;background:#fff5f3}
+.small{font-size:12px;color:#687987;line-height:1.5}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:880px}
+th,td{text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid #e4e9ed}
+th{color:#526575;position:sticky;top:0;background:#f7f9fa}
+td select,td input{min-width:120px;padding:7px;border:1px solid #cbd5df;border-radius:6px;background:#fff}
+td input[type=date]{min-width:145px}
+.kr{padding:12px 0;border-bottom:1px solid #e4e9ed}
+.kr:last-child{border-bottom:0}
+.kr-head{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.primary{background:#176b49;color:white;font-weight:bold}
+.secondary{background:#e5edf3;color:#173b57;font-weight:bold}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.chart-box{border:1px solid #e4e9ed;border-radius:9px;padding:12px}
+canvas{display:block;width:100%;height:190px}
+.late-text{color:#a93226;font-weight:bold}
+.action-input{min-width:220px;width:100%;padding:8px;border:1px solid #cbd5df;border-radius:6px}
+[hidden]{display:none!important}
+@media(max-width:600px){body{padding:9px}.card{padding:14px}header{padding:18px}.kr-head{display:block}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>Gestão OKR — Laboratório</h1>
+<p>Plano de dezembro 2026 e referência de checagens · arquivo local, independente do controle de ponto</p>
+</header>
+
+<nav class="tabs" aria-label="Abas da planilha">
+<button class="tab" data-tab="overview" aria-selected="true">Dezembro 2026 - OKR</button>
+<button class="tab" data-tab="tasks" aria-selected="false">Plano de Ação e Tarefas</button>
+<button class="tab" data-tab="checks" aria-selected="false">Checagens (Referência)</button>
+</nav>
+
+<section id="overview" class="tab-panel">
+<div class="card">
+<h2>Visão geral do ciclo</h2>
+<div class="grid" id="overviewStats"></div>
+<div id="countWarning" class="warning" style="margin-top:12px"></div>
+</div>
+<div class="card">
+<h2>Próximos passos prioritários</h2>
+<p class="small">Tarefas pendentes ordenadas por prioridade e data-meta. Marcar uma tarefa concluída atualiza o resumo da aba de tarefas.</p>
+<div id="nextSteps"></div>
+</div>
+<div class="card">
+<h2>Objetivos e resultados-chave (dados da aba original)</h2>
+<div id="objectives"></div>
+</div>
+<div class="card">
+<h2>Salvar e privacidade</h2>
+<p class="notice">Este painel não é publicado nem se conecta ao controle de ponto. As alterações ficam neste navegador/arquivo e não são sincronizadas com outros dispositivos. Use “Exportar acompanhamento” para guardar uma cópia JSON das alterações.</p>
+<div class="actions">
+<button class="primary" id="exportChanges">Exportar acompanhamento</button>
+<button class="secondary" id="resetChanges">Restaurar status original do arquivo</button>
+</div>
+<p class="small" id="saveInfo"></p>
+</div>
+</section>
+
+<section id="tasks" class="tab-panel" hidden>
+<div class="card">
+<h2>Plano de Ação e Tarefas</h2>
+<div class="grid" id="taskStats"></div>
+<p class="small">Os campos de status podem ser alterados aqui; a alteração fica salva localmente neste navegador.</p>
+<label for="taskSearch">Filtrar tarefas</label>
+<input id="taskSearch" type="search" placeholder="Buscar por tarefa, KR, responsável ou checkpoint" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
+<div class="table-wrap">
+<table>
+<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original</th><th>Meta OKR</th><th>Status</th><th>Critério de aceite</th></tr></thead>
+<tbody id="taskRows"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section id="checks" class="tab-panel" hidden>
+<div class="card">
+<h2>Registro diário de checagens</h2>
+<p class="small">Todos os itens são conferidos diariamente. Registre “Não realizada” quando a checagem não foi executada. A idade do atraso começa na primeira data registrada como não realizada e zera quando houver registro de realização.</p>
+<label for="logDate">Data do registro</label>
+<input id="logDate" type="date" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
+<p class="small" id="dailySaveInfo">As alterações são locais e serão salvas neste navegador.</p>
+<div class="grid" id="dailyStats" style="margin-top:12px"></div>
+<div class="chart-grid" style="margin-top:14px">
+<div class="chart-box"><strong>Percentual no dia</strong><canvas id="dailyChart" aria-label="Gráfico diário de checagens executadas"></canvas><div id="dailyChartText" class="small"></div></div>
+<div class="chart-box"><strong>Percentual na semana</strong><canvas id="weeklyChart" aria-label="Gráfico semanal de checagens executadas"></canvas><div id="weeklyChartText" class="small"></div></div>
+<div class="chart-box"><strong>Percentual no mês</strong><canvas id="monthlyChart" aria-label="Gráfico mensal de checagens executadas"></canvas><div id="monthlyChartText" class="small"></div></div>
+</div>
+<h3>Acompanhamento por item</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Checagem</th><th>Frequência de referência</th><th>Registro do dia</th><th>Faixa de atraso</th><th>Ação corretiva / próximo passo</th><th>Responsável</th></tr></thead>
+<tbody id="dailyRows"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h2>Controle de cepas e reativação</h2>
+<p class="small">Registre cepa, lote e validade. O painel calcula a data de reativação como 30 dias antes do vencimento. A lista inicia com as cepas citadas na planilha original; adicione uma linha por lote.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Cepa</th><th>Lote</th><th>Validade</th><th>Reativar em (30 dias antes)</th><th>Reativada em</th><th>Situação</th></tr></thead>
+<tbody id="strainRows"></tbody>
+</table>
+</div>
+<button class="secondary" id="addStrain">Adicionar lote/cepa</button>
+</div>
+
+<div class="card">
+<h2>Checagens (Referência)</h2>
+<p class="small">A aba contém recomendações de frequência. Onde a própria planilha diz “Sugestão; confirmar no procedimento”, valide a frequência no procedimento aplicável antes de adotá-la.</p>
+<div class="grid" id="checkStats"></div>
+<label for="checkSearch">Filtrar checagens</label>
+<input id="checkSearch" type="search" placeholder="Buscar item, método ou frequência" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
+<div class="table-wrap">
+<table>
+<thead><tr><th>Item</th><th>Como checar</th><th>Frequência</th><th>Última checagem</th><th>Próxima checagem</th><th>Status</th><th>Quem realizou</th><th>Base da frequência</th></tr></thead>
+<tbody id="checkRows"></tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+<script>
+window.OKR_DATA = {"goals":{"sheet":"Dezembro 2026 - OKR","period":{"start":"2026-12-16","end":"2026-12-31","cycles":6,"currentCycle":3,"scoreLabel":"OKRs Score - 21%","periodProgress":0.6,"realizedVsPlanned":0.20833333333333331},"objectives":[{"id":"obj01","name":"Regularizar rotinas críticas, cepas e controles de qualidade pendentes","priority":"P1","progress":0.5416666666666666,"keyResults":[{"id":"obj01-kr01","name":"Concluir 100% (3/3) das demandas urgentes de cepas e swabs (EC/STA, swabs e cepa SE)","target":3,"done":3},{"id":"obj01-kr02","name":"Finalizar 100% (2/2) dos controles pendentes de 2026 e emissão do FL 0285","target":2,"done":1},{"id":"obj01-kr03","name":"Executar 100% (2/2) das conferências de calibrações vencidas e liberação de antissoros","target":2,"done":0},{"id":"obj01-kr04","name":"Realizar 100% (3/3) dos alinhamentos técnicos (Rafaela, Larissa e SharePoint/Marianna)","target":3,"done":2}]},{"id":"obj02","name":"Concluir a programação técnica e cronogramas operacionais de 2027","priority":"P2","progress":0,"keyResults":[{"id":"obj02-kr01","name":"Concluir 100% (2/2) das programações de formulários (FL 0278/0279) e monitoramento ambiental 2027","target":2,"done":0},{"id":"obj02-kr02","name":"Finalizar 100% (2/2) dos cronogramas de checagens intermediárias e compra de cepas 2027","target":2,"done":0},{"id":"obj02-kr03","name":"Programar 100% (2/2) das verificações de métodos e datas de execução dos PEPs","target":2,"done":0},{"id":"obj02-kr04","name":"Executar 100% (2/2) das análises de tendência atrasadas e programação de bloco MDS/autoclave","target":2,"done":0}]},{"id":"obj03","name":"Estruturar documentação, certificados do Setor Repique e SharePoint 2027","priority":"P2","progress":0,"keyResults":[{"id":"obj03-kr01","name":"Organizar 100% (1/1) dos certificados de calibração do Setor Repique","target":1,"done":0},{"id":"obj03-kr02","name":"Conferir 100% (1/1) dos formulários com dados dos certificados do Setor Repique","target":1,"done":0},{"id":"obj03-kr03","name":"Atualizar 100% (1/1) da estrutura de pastas no SharePoint para o ano de 2027","target":1,"done":0}]},{"id":"obj04","name":"Auditar registros de 2026 e padronizar fluxos documentais","priority":"P3","progress":0,"keyResults":[{"id":"obj04-kr01","name":"Auditar 100% (1/1) dos formulários de janeiro a setembro de 2026 (amostragem Especialista)","target":1,"done":0},{"id":"obj04-kr02","name":"Revisar 100% (1/1) dos procedimentos operacionais em vigor no laboratório","target":1,"done":0},{"id":"obj04-kr03","name":"Implantar 100% (1/1) do fluxo de recebimento, cadastro, entrega e arquivo de materiais/certificados","target":1,"done":0}]},{"id":"obj05","name":"Garantir rastreabilidade nas bateladas do Setor Repique e cumprimento dos prazos analíticos","priority":"P1","progress":0.5,"keyResults":[{"id":"obj05-kr01","name":"Preencher 100% das bateladas no Setor Repique em tempo real (retirada das incubações, execução e finalização das análises) nos 6 ciclos até 31/12","target":6,"done":3},{"id":"obj05-kr02","name":"Garantir 100% das bateladas preenchidas com dados corretos e fechadas para aprovação das amostras nos 6 ciclos até 31/12","target":6,"done":3},{"id":"obj05-kr03","name":"Realizar 100% das contagens de Petrifilms dentro do prazo máximo de 72 horas nos 6 ciclos até 31/12","target":6,"done":3},{"id":"obj05-kr04","name":"Concluir 100% das análises nos métodos MDS ou GNP dentro do prazo máximo de 48 horas nos 6 ciclos até 31/12","target":6,"done":3}]}]},"tasks":[{"id":"task-001","priority":"P1","objectiveKR":"Obj 01 - KR #01","checkpoint":"CP1 (16/12)","task":"Antecipar a compra das cepas EC e STA","owner":"Analista","originalDeadline":"18/12/2026","meta":"16/12/2026","status":"Concluído","notes":""},{"id":"task-002","priority":"P1","objectiveKR":"Obj 01 - KR #01","checkpoint":"CP1 (16/12)","task":"Cadastrar swabs de manipulação de cepas da semana passada","owner":"Analista","originalDeadline":"18/12/2026","meta":"16/12/2026","status":"Concluído","notes":""},{"id":"task-003","priority":"P1","objectiveKR":"Obj 01 - KR #01","checkpoint":"CP1 (16/12)","task":"Cadastrar a cepa SE e enviar ao LSA","owner":"Analista","originalDeadline":"18/12/2026","meta":"16/12/2026","status":"Concluído","notes":""},{"id":"task-004","priority":"P1","objectiveKR":"Obj 01 - KR #02","checkpoint":"CP1 (16/12)","task":"Checar e aprovar controles pendentes 2026","owner":"Analista/Laboratorista","originalDeadline":"19/12/2026","meta":"16/12/2026","status":"Concluído","notes":""},{"id":"task-005","priority":"P1","objectiveKR":"Obj 01 - KR #02","checkpoint":"CP2 (19/12)","task":"Gerar o FL 0285","owner":"Analista","originalDeadline":"31/12/2026","meta":"29/12/2026","status":"A fazer","notes":"Depois dos controles; revisão do Especialista"},{"id":"task-006","priority":"P1","objectiveKR":"Obj 01 - KR #03","checkpoint":"CP1 (16/12)","task":"Conferir calibrações e verificações vencidas","owner":"Analista","originalDeadline":"15/01/2027","meta":"16/01/2027","status":"A fazer","notes":""},{"id":"task-007","priority":"P1","objectiveKR":"Obj 01 - KR #03","checkpoint":"CP2 (19/12)","task":"Fazer a liberação trimestral dos antissoros","owner":"Analista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":"Frequência trimestral; registrar lote, validade e resultado"},{"id":"task-008","priority":"P1","objectiveKR":"Obj 01 - KR #04","checkpoint":"CP2 (19/12)","task":"Conversar com Rafaela sobre Exercício de Rastreabilidade","owner":"Analista/Laboratorista","originalDeadline":"18/12/2026","meta":"19/12/2026","status":"Concluído","notes":""},{"id":"task-009","priority":"P1","objectiveKR":"Obj 01 - KR #04","checkpoint":"CP2 (19/12)","task":"Organizar dúvidas com Larissa - técnica","owner":"Analista/Laboratorista","originalDeadline":"18/12/2026","meta":"19/12/2026","status":"Concluído","notes":""},{"id":"task-010","priority":"P1","objectiveKR":"Obj 01 - KR #04","checkpoint":"CP2 (19/12)","task":"Conversar com Marianna sobre organização das pastas no Sharepoint","owner":"Analista/Laboratorista","originalDeadline":"05/01/2027","meta":"05/01/2027","status":"A fazer","notes":""},{"id":"task-011","priority":"P2","objectiveKR":"Obj 03 - KR #01","checkpoint":"CP3 (22/12)","task":"Organizar certificados de calibração do Setor Repique","owner":"Analista/Laboratorista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":""},{"id":"task-012","priority":"P2","objectiveKR":"Obj 03 - KR #02","checkpoint":"CP3 (22/12)","task":"Conferir formulários com dados dos certificados do Setor Repique","owner":"Analista/Laboratorista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":""},{"id":"task-013","priority":"P2","objectiveKR":"Obj 03 - KR #03","checkpoint":"CP3 (22/12)","task":"Atualizar pastas no Sharepoint para ano de 2027","owner":"Analista/Laboratorista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":""},{"id":"task-014","priority":"P2","objectiveKR":"Obj 02 - KR #04","checkpoint":"CP3 (22/12)","task":"Fazer as análises de tendência atrasadas","owner":"Analista/Laboratorista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":""},{"id":"task-015","priority":"P2","objectiveKR":"Obj 02 - KR #01","checkpoint":"CP3 (22/12)","task":"Programar o FL 0278 e o FL 0279","owner":"Analista","originalDeadline":"09/01/2027","meta":"09/01/2027","status":"A fazer","notes":""},{"id":"task-016","priority":"P2","objectiveKR":"Obj 02 - KR #04","checkpoint":"CP4 (25/12)","task":"Programar a checagem do bloco MDS e da autoclave","owner":"Analista/Laboratorista","originalDeadline":"23/12/2026","meta":"25/12/2026","status":"A fazer","notes":""},{"id":"task-017","priority":"P2","objectiveKR":"Obj 02 - KR #02","checkpoint":"CP4 (25/12)","task":"Fazer o cronograma de checagens intermediárias 2027","owner":"Analista","originalDeadline":"23/12/2026","meta":"25/12/2026","status":"A fazer","notes":"Execução do Analista"},{"id":"task-018","priority":"P2","objectiveKR":"Obj 02 - KR #01","checkpoint":"CP4 (25/12)","task":"Programar o monitoramento ambiental 2027","owner":"Analista","originalDeadline":"23/12/2026","meta":"25/12/2026","status":"A fazer","notes":""},{"id":"task-019","priority":"P2","objectiveKR":"Obj 02 - KR #03","checkpoint":"CP3 (22/12)","task":"Programar as verificações de métodos","owner":"Analista","originalDeadline":"20/01/2027","meta":"15/01/2027","status":"A fazer","notes":"Validação especialistas"},{"id":"task-020","priority":"P2","objectiveKR":"Obj 02 - KR #03","checkpoint":"CP3 (22/12)","task":"Programar as datas de execução dos PEPs","owner":"Analista","originalDeadline":"20/01/2027","meta":"15/01/2027","status":"A fazer","notes":"Validação especialistas"},{"id":"task-021","priority":"P2","objectiveKR":"Obj 02 - KR #02","checkpoint":"CP4 (25/12)","task":"Fazer o cronograma de compra de cepas 2027","owner":"Analista","originalDeadline":"23/12/2026","meta":"25/12/2026","status":"A fazer","notes":""},{"id":"task-022","priority":"P3","objectiveKR":"Obj 04 - KR #01","checkpoint":"CP5 (28/12)","task":"Conferir os formulários de janeiro a setembro de 2026","owner":"Analista","originalDeadline":"15/01/2027","meta":"28/12/2026","status":"A fazer","notes":"Amostragem pelo Especialista"},{"id":"task-023","priority":"P3","objectiveKR":"Obj 04 - KR #02","checkpoint":"CP5 (28/12)","task":"Conferir os procedimentos em vigor","owner":"Analista","originalDeadline":"15/01/2027","meta":"28/12/2026","status":"A fazer","notes":""},{"id":"task-024","priority":"P3","objectiveKR":"Obj 04 - KR #03","checkpoint":"CP6 (31/12)","task":"Criar o fluxo de recebimento, cadastro, entrega e arquivo de materiais e certificados","owner":"Analista/Laboratorista","originalDeadline":"15/01/2027","meta":"31/12/2026","status":"A fazer","notes":""},{"id":"task-025","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP1 (16/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"16/12/2026","status":"Concluído","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-026","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP2 (19/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"19/12/2026","status":"Concluído","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-027","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP3 (22/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"22/12/2026","status":"Concluído","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-028","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP4 (25/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"25/12/2026","status":"A fazer","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-029","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP5 (28/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"28/12/2026","status":"A fazer","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-030","priority":"P1","objectiveKR":"Obj 05 - KR #01","checkpoint":"CP6 (31/12)","task":"Preencher bateladas no Setor Repique em tempo real","owner":"Analista/Laboratorista","originalDeadline":"Tempo real (diário)","meta":"31/12/2026","status":"A fazer","notes":"Conferir se 100% das bateladas foram preenchidas no ato da retirada da incubação, execução e finalização"},{"id":"task-031","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP1 (16/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"16/12/2026","status":"Concluído","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-032","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP2 (19/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"19/12/2026","status":"Concluído","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-033","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP3 (22/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"22/12/2026","status":"Concluído","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-034","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP4 (25/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"25/12/2026","status":"A fazer","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-035","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP5 (28/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"28/12/2026","status":"A fazer","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-036","priority":"P1","objectiveKR":"Obj 05 - KR #02","checkpoint":"CP6 (31/12)","task":"Bateladas preenchidas com dados corretos e fechadas para aprovação das amostras","owner":"Analista/Laboratorista","originalDeadline":"Diário (fechamento)","meta":"31/12/2026","status":"A fazer","notes":"Conferir exatidão dos dados (lote, meio, tempo, temperatura) e fechamento completo das bateladas para aprovação"},{"id":"task-037","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP1 (16/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"16/12/2026","status":"Concluído","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-038","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP2 (19/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"19/12/2026","status":"Concluído","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-039","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP3 (22/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"22/12/2026","status":"Concluído","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-040","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP4 (25/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"25/12/2026","status":"A fazer","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-041","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP5 (28/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"28/12/2026","status":"A fazer","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-042","priority":"P1","objectiveKR":"Obj 05 - KR #03","checkpoint":"CP6 (31/12)","task":"Contagens de Petrifilms realizadas dentro do prazo máximo de 72 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 72 horas","meta":"31/12/2026","status":"A fazer","notes":"Auditar horários de inoculação/incubação vs. leitura para garantir 0 atrasos acima de 72h"},{"id":"task-043","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP1 (16/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"16/12/2026","status":"Concluído","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-044","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP2 (19/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"19/12/2026","status":"Concluído","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-045","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP3 (22/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"22/12/2026","status":"Concluído","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-046","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP4 (25/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"25/12/2026","status":"A fazer","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-047","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP5 (28/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"28/12/2026","status":"A fazer","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-048","priority":"P1","objectiveKR":"Obj 05 - KR #04","checkpoint":"CP6 (31/12)","task":"Análises nos métodos MDS ou GNP concluídas dentro do prazo máximo de 48 horas","owner":"Analista/Laboratorista","originalDeadline":"Máx. 48 horas","meta":"31/12/2026","status":"A fazer","notes":"Auditar horários de início vs. conclusão/liberação em MDS e GNP dentro da janela de 48h"},{"id":"task-049","priority":"P1","objectiveKR":"Obj 01 - KR #01","checkpoint":"CP1 (16/12)","task":"Recuperar estoque de cepas EC, STA, PSA, EF, PRM, SCH, LI, LIM, BC, SE, ST, EC O157, BSS, CP e CAC","owner":"Clésia Silva","originalDeadline":"16/12/2026","meta":"16/12/2026","status":"Concluído","notes":"Criar bateladas e deixar atualizada"},{"id":"task-050","priority":"P1","objectiveKR":"Obj 01 - KR #01","checkpoint":"CP1 (16/12)","task":"Conferir bateladas da semana de 07 a 15/12/2026","owner":"Clésia Silva","originalDeadline":"16/12/2026","meta":"16/12/2026","status":"Concluído","notes":"Conferir preenchimento no tempo e resultados contados/aprovados; comunicar a Supervisão"}],"checks":[{"item":"Criar controles da semana","how":"Execução","frequency":"Toda quinta-feira","last":"2026-12-23","next":"2026-12-24","status":"Concluído","who":"","basis":"Frequência informada pela usuária. A planilha original registra 23/12 como última execução; confirmar, pois foi quarta-feira."},{"item":"FL 0285","how":"Análise Crítica","frequency":"Semanal","last":"2026-12-29","next":"2027-01-05","status":"Concluído","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Liberar meios para incubação de 48 horas e 5 dias","how":"Liberação de meios","frequency":"Toda quinta-feira","last":"2026-12-16","next":"2026-12-24","status":"Concluído","who":"","basis":"Frequência informada pela usuária. A planilha original registra 16/12 como última execução; confirmar, pois foi quarta-feira."},{"item":"Liberar meios para incubação de 24 horas","how":"Liberação de meios","frequency":"Toda sexta-feira","last":"","next":"2026-12-25","status":"A fazer","who":"","basis":"Frequência informada pela usuária"},{"item":"Meios a vencer","how":"Conferência","frequency":"Semanal","last":"2026-12-23","next":"2026-12-30","status":"Concluído","who":"","basis":""},{"item":"Gerar REL de Controles Pendentes","how":"Conferir e solicitar andamento","frequency":"Semanal","last":"2026-12-16","next":"2026-12-23","status":"Concluído","who":"","basis":""},{"item":"Gestão de compras","how":"Conferência","frequency":"Semanal","last":"2026-12-23","next":"2026-12-30","status":"Concluído","who":"","basis":""},{"item":"Recuperar estoque de cepas","how":"Conferir e atualizar o estoque","frequency":"Semanal — toda terça-feira","last":"","next":"2026-12-29","status":"A fazer","who":"","basis":"Informado pela usuária. A planilha registra recuperação em 16/12/2026 (quarta-feira); confirmar a data do registro."},{"item":"Conferir cepas com reativação prevista","how":"Verificar lotes que devem ser reativados 30 dias antes do vencimento","frequency":"Diariamente","last":"","next":"","status":"A fazer","who":"","basis":"Informado pela usuária"},{"item":"Amostras para aprovar","how":"Conferir diariamente","frequency":"Diariamente","last":"2026-12-28","next":"2026-12-29","status":"Concluído","who":"","basis":""},{"item":"Fazer compras","how":"Levantamento","frequency":"Mensal","last":"2026-12-23","next":"2027-01-23","status":"Concluído","who":"","basis":""},{"item":"Procedimentos","how":"Levantamento e solicitar impressão","frequency":"Semanal","last":"2026-12-17","next":"2026-12-24","status":"A fazer","who":"","basis":""},{"item":"Fichas de Segurança","how":"Baixar e Arquivar","frequency":"Mensal","last":"2026-12-22","next":"2027-01-22","status":"A fazer","who":"","basis":""},{"item":"Exercício de Rastreabilidade","how":"Checar e justificar","frequency":"Semanal","last":"2026-12-16","next":"2026-12-23","status":"Concluído","who":"","basis":""},{"item":"Alinhamento da Microbiologia","how":"Realizar alinhamento da equipe","frequency":"A cada 15 dias","last":"","next":"","status":"A fazer","who":"","basis":"Frequência informada pela usuária; cadastre a última data para programar a próxima."},{"item":"Auxiliar no preparo de amostras","how":"Apoiar o preparo de amostras","frequency":"De terça a sexta-feira (manhã)","last":"","next":"","status":"A fazer","who":"","basis":"Frequência informada pela usuária"},{"item":"Micropipetas - Inoculação","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Micropipetas - Meios de Cultura","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Micropipetas - Repique (Métodos Rápidos)","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Micropipetas - Cepas e Controles","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA"},{"item":"Termômetros - Recepção/Preparo","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Termômetros - Meio e Almoxarifado","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Termômetros - Repique/Estufas","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Termômetros de vareta - Meios","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Termômetros de vareta - Repique","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Termômetros de vareta - Descontaminação","how":"Checagem intermediária","frequency":"A cada 6 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA e MAPA"},{"item":"Pirômetro - Recepção","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA"},{"item":"Pirômetros - Meios","how":"Checagem intermediária","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"NATA"},{"item":"Provetas","how":"Checagem intermediária","frequency":"Anual","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Baldes graduados","how":"Checagem intermediária","frequency":"Anual","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Autoclaves - Meios","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Autoclaves - Meios","how":"Monitoramento com indicador biológico","frequency":"Mensal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Autoclaves - Descontaminação","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Autoclaves - Descontaminação","how":"Monitoramento com indicador biológico","frequency":"Mensal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Preparo","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Preparo","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Inoculação","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Inoculação","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Meios","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Meios","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Métodos Rápidos","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Métodos Rápidos","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Cepas/Controles","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Capelas de Fluxos Laminares - Cepas/Controles","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Salas/Bancadas - Recepção","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Salas/Bancadas - Preparo/Inoculação","how":"Monitoramento de higienização","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Salas/Bancadas - Meios","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Salas/Bancadas - Repique","how":"Monitoramento de higienização","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Salas/Bancadas - Estufas","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Salas/Bancadas - Descontaminação","how":"Monitoramento de higienização","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Salas/Bancadas - Lavação da área suja","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Micropipetas - Inoculação","how":"Monitoramento de higienização","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Micropipetas - Meios de Cultura","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Micropipetas - Repique (Métodos Rápidos)","how":"Monitoramento de higienização","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Micropipetas - Cepas e Controles","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Refrigeradores - Recepção","how":"Limpeza","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Refrigeradores - Recepção","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Refrigeradores - Preparo/Inoculação","how":"Limpeza","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Refrigeradores - Preparo/Inoculação","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Refrigeradores - Meios/Almoxarifado","how":"Limpeza","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Refrigeradores - Meios/Almoxarifado","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Refrigeradores - Repique","how":"Limpeza","frequency":"","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Refrigeradores - Repique","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Esufas","how":"Lavação e sanitização","frequency":"Semanal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Esufas","how":"Monitoramento de higienização","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Água reagente","how":"Monitoramento","frequency":"Mensal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Dilumat","how":"Lavação e sanitização","frequency":"Mensal","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Bloco de Aquecimento","how":"Conferir as marcas com proveta ou balança","frequency":"Anual","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"FL 0278","how":"Programar execução para 2027","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"FL 0279","how":"Programar execução para 2027","frequency":"A cada 3 meses","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Exercício de Rastreabilidade 1","how":"Organizar rotina para responder justificativas","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Exercício de Rastreabilidade 2","how":"Organizar rotina para responder justificativas","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Exercício de Rastreabilidade 3","how":"Organizar rotina para responder justificativas","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Exercício de Rastreabilidade 4","how":"Organizar rotina para responder justificativas","frequency":"Trimestral","last":"","next":"","status":"A fazer","who":"","basis":""},{"item":"Verificação de Método","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Anual","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - EC O157 Conv","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - Ec Colilert","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - Swab SALM MDS","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - SWAB SALM GNP","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - CT REC","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Teste de Proficiência - BC","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Estudo Colaborativo","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Estudo Colaborativo","how":"Programar, organizar e separar material para uso com antecedência","frequency":"Mês a definir","last":"","next":"","status":"A fazer","who":"","basis":"Sugestão; confirmar no procedimento"},{"item":"Preparar solução de uso de cepas","how":"Preparar quando houver necessidade","frequency":"Sempre que necessário","last":"","next":"","status":"A fazer","who":"","basis":"Informado pela usuária"}],"strains":["EC","STA","PSA","EF","PRM","SCH","LI","LIM","BC","SE","ST","EC O157","BSS","CP","CAC"],"summary":{"declaredTotal":48,"declaredDone":18,"declaredPercent":"37,5","actualTotal":50,"actualDone":20,"actualPercent":"40,0"}};
+</script>
+<script>
+"use strict";
+const DATA=window.OKR_DATA;
+const STORE="gestaoOKRDez2026Local_v1";
+const $=id=>document.getElementById(id);
+let changes=readChanges();
+function readChanges(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
+function saveChanges(){
+changes.updatedAt=new Date().toISOString();
+try{localStorage.setItem(STORE,JSON.stringify(changes));$("saveInfo").textContent="Salvo neste navegador em "+new Date(changes.updatedAt).toLocaleString("pt-BR");$("dailySaveInfo").textContent="Último registro salvo neste navegador: "+new Date(changes.updatedAt).toLocaleString("pt-BR");}
+catch{$("saveInfo").textContent="Não foi possível salvar neste navegador. Exporte o acompanhamento antes de fechar.";$("dailySaveInfo").textContent="Não foi possível salvar localmente. Exporte o acompanhamento antes de fechar."}
+render();
+}
+function taskStatus(i){return changes.tasks?.[i]??DATA.tasks[i].status}
+function checkStatus(i){return changes.checks?.[i]?.status??DATA.checks[i].status}
+function dateISO(value){if(!value)return "";if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;const p=value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return p?`${p[3]}-${p[2]}-${p[1]}`:""}
+function datePt(value){if(!value)return "—";const iso=dateISO(value);if(!iso)return value;const p=iso.split("-");return `${p[2]}/${p[1]}/${p[0]}`}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function statusSelect(value,kind,index){
+return `<select aria-label="Status" data-kind="${kind}" data-index="${index}"><option ${value==="A fazer"?"selected":""}>A fazer</option><option ${value==="Em andamento"?"selected":""}>Em andamento</option><option ${value==="Concluído"?"selected":""}>Concluído</option><option ${value==="Bloqueado"?"selected":""}>Bloqueado</option></select>`;
+}
+function renderOverview(){
+const done=DATA.tasks.filter((_,i)=>taskStatus(i)==="Concluído").length;
+const total=DATA.tasks.length;
+const pct=total?Math.round(done/total*100):0;
+const p=DATA.goals.period;
+$("overviewStats").innerHTML=
+`<div class="stat"><span>Score informado na aba OKR</span><strong>${esc(p.scoreLabel)}</strong></div>`+
+`<div class="stat"><span>Avanço do período</span><strong>${Math.round(p.periodProgress*100)}%</strong><div class="progress"><i style="width:${p.periodProgress*100}%"></i></div></div>`+
+`<div class="stat"><span>Realizado x previsto (aba OKR)</span><strong>${(p.realizedVsPlanned*100).toFixed(1).replace(".",",")}%</strong></div>`+
+`<div class="stat"><span>Tarefas concluídas (linhas da aba 2)</span><strong>${done}/${total} · ${pct}%</strong><div class="progress"><i style="width:${pct}%"></i></div></div>`;
+$("countWarning").innerHTML=`A aba “Plano de Ação e Tarefas” declara <strong>${DATA.summary.declaredDone}/${DATA.summary.declaredTotal} (${DATA.summary.declaredPercent}%)</strong>, mas suas linhas contêm <strong>${DATA.summary.actualDone}/${DATA.summary.actualTotal} (${DATA.summary.actualPercent}%)</strong>. A diferença foi preservada e sinalizada, não corrigida por suposição.`;
+const order={P1:1,P2:2,P3:3};
+const today=new Date().toLocaleDateString("en-CA");
+const upcoming=DATA.tasks.map((t,i)=>({...t,i,status:taskStatus(i)}))
+.filter(t=>t.status!=="Concluído")
+.sort((a,b)=>(order[a.priority]||9)-(order[b.priority]||9)||dateISO(a.meta).localeCompare(dateISO(b.meta)))
+.slice(0,5);
+$("nextSteps").innerHTML=upcoming.map(t=>{
+const meta=dateISO(t.meta);
+const late=meta&&meta<today;
+return `<article class="next ${late?"late":""}"><strong>${esc(t.priority)} · ${esc(t.checkpoint)} · ${esc(t.objectiveKR)}</strong><div>${esc(t.task)}</div><div class="small">${esc(t.owner)} · Meta: ${datePt(t.meta)}${late?" · ATRASADA":""}</div>${statusSelect(t.status,"task",t.i)}</article>`;
+}).join("")||"<p>Não há tarefas pendentes no plano.</p>";
+$("objectives").innerHTML=DATA.goals.objectives.map(o=>{
+const krs=o.keyResults.map(k=>`<div class="kr"><div class="kr-head"><span>${esc(k.id.toUpperCase())} — ${esc(k.name)}</span><strong>${k.done}/${k.target}</strong></div><div class="progress"><i style="width:${Math.min(100,k.target?100*k.done/k.target:0)}%"></i></div></div>`).join("");
+return `<div class="kr"><h3>${esc(o.priority)} · ${esc(o.name)}</h3><div class="small">Progresso registrado na aba original: ${Math.round(o.progress*100)}%</div><div class="progress"><i style="width:${o.progress*100}%"></i></div>${krs}</div>`;
+}).join("");
+}
+function renderTasks(){
+const search=$("taskSearch").value.trim().toLocaleLowerCase("pt-BR");
+const done=DATA.tasks.filter((_,i)=>taskStatus(i)==="Concluído").length;
+$("taskStats").innerHTML=`<div class="stat"><span>Entregas na lista</span><strong>${DATA.tasks.length}</strong></div><div class="stat"><span>Concluídas agora</span><strong>${done}</strong></div><div class="stat"><span>Pendentes/bloqueadas</span><strong>${DATA.tasks.length-done}</strong></div>`;
+$("taskRows").innerHTML=DATA.tasks.map((t,i)=>{
+const hay=[t.priority,t.objectiveKR,t.checkpoint,t.task,t.owner,t.originalDeadline,t.meta,t.notes].join(" ").toLocaleLowerCase("pt-BR");
+if(search&&!hay.includes(search))return "";
+return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${datePt(t.meta)}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
+}).join("");
+}
+function renderChecks(){
+const search=$("checkSearch").value.trim().toLocaleLowerCase("pt-BR");
+const done=DATA.checks.filter((_,i)=>checkStatus(i)==="Concluído").length;
+$("checkStats").innerHTML=`<div class="stat"><span>Itens de referência</span><strong>${DATA.checks.length}</strong></div><div class="stat"><span>Concluídos no arquivo</span><strong>${done}</strong></div><div class="stat"><span>Para fazer</span><strong>${DATA.checks.length-done}</strong></div>`;
+$("checkRows").innerHTML=DATA.checks.map((c,i)=>{
+const override=changes.checks?.[i]||{};
+const hay=Object.values(c).join(" ").toLocaleLowerCase("pt-BR");
+if(search&&!hay.includes(search))return "";
+const last=override.last??c.last;
+const next=nextReferenceDate(c,last,override.next);
+const recurring=/Toda (terça|quinta|sexta)-feira|Semanal — toda terça-feira|A cada 15 dias/.test(c.frequency);
+return `<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td>${esc(c.frequency)||"—"}</td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td>${recurring?datePt(next):`<input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(override.next??c.next)}">`}</td><td>${statusSelect(checkStatus(i),"check",i)}</td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
+}).join("");
+}
+function localToday(){
+const d=new Date();
+return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function dateOffset(date,days){
+const d=new Date(`${date}T00:00:00Z`);
+d.setUTCDate(d.getUTCDate()+days);
+return d.toISOString().slice(0,10);
+}
+function dateDistance(start,end){
+return Math.floor((Date.parse(`${end}T00:00:00Z`)-Date.parse(`${start}T00:00:00Z`))/86400000);
+}
+function nextReferenceDate(check,last,manual){
+if(check.frequency==="A cada 15 dias")return last?dateOffset(last,15):"";
+const weekday=check.frequency.includes("terça-feira")?2:check.frequency.includes("quinta-feira")?4:check.frequency.includes("sexta-feira")?5:null;
+if(weekday!==null){
+const today=localToday();
+const current=new Date(`${today}T00:00:00Z`).getUTCDay();
+return dateOffset(today,(weekday-current+7)%7);
+}
+return manual??check.next;
+}
+function dailyEntry(index,date=$("logDate").value){
+return changes.daily?.[date]?.[index]||{};
+}
+function firstOpenMiss(index,throughDate){
+let since="";
+Object.keys(changes.daily||{}).sort().forEach(date=>{
+if(date>throughDate)return;
+const status=changes.daily[date]?.[index]?.status;
+if(status==="missed"&&!since)since=date;
+if(status==="done")since="";
+});
+return since;
+}
+function agingFor(index,date,entry){
+if(entry.status==="done")return {label:"Realizada",days:0};
+if(entry.status==="na")return {label:"Não aplicável hoje",days:null};
+const since=firstOpenMiss(index,date);
+if(!since)return {label:entry.status==="missed"?"Não realizada hoje":"Sem registro",days:entry.status==="missed"?0:null};
+const days=Math.max(0,dateDistance(since,date));
+if(days>30)return {label:"Não executada há mais de 30 dias",days};
+if(days>15)return {label:"Atrasada há mais de 15 dias",days};
+if(days>7)return {label:"Atrasada há mais de 7 dias",days};
+if(days>0)return {label:"Atrasada (1–7 dias)",days};
+return {label:"Não realizada hoje",days};
+}
+function suggestedAction(age){
+if(age.days===null)return "";
+if(age.days>30)return "Escalar para supervisão; registrar causa, impacto, responsável e prazo de regularização.";
+if(age.days>15)return "Definir plano de recuperação com responsável e data; comunicar a supervisão.";
+if(age.days>7)return "Priorizar a regularização, registrar o motivo do atraso e definir responsável/prazo.";
+return "Reprogramar para hoje; registrar motivo, responsável e prazo se não for possível concluir.";
+}
+function dailyStats(date){
+const day=changes.daily?.[date]||{};
+const entries=Object.values(day);
+if(!entries.some(x=>x.status))return null;
+const done=entries.filter(x=>x.status==="done").length;
+const missed=entries.filter(x=>x.status==="missed").length;
+const na=entries.filter(x=>x.status==="na").length;
+const denominator=Math.max(0,DATA.checks.length-na);
+return {done,missed,na,denominator,unreported:Math.max(0,denominator-done-missed),percent:denominator?100*done/denominator:0};
+}
+function renderDaily(){
+const date=$("logDate").value||localToday();
+const current=dailyStats(date);
+const done=current?.done||0, missed=current?.missed||0, na=current?.na||0;
+const denominator=current?.denominator??DATA.checks.length;
+const unreported=current?.unreported??DATA.checks.length;
+const percent=current?.percent||0;
+$("dailyStats").innerHTML=
+`<div class="stat"><span>Realizadas hoje</span><strong>${done}</strong></div>`+
+`<div class="stat"><span>Não realizadas hoje</span><strong>${missed}</strong></div>`+
+`<div class="stat"><span>Sem registro</span><strong>${unreported}</strong></div>`+
+`<div class="stat"><span>Execução do dia</span><strong>${current?percent.toFixed(1).replace(".",",")+"%":"Sem registro"}</strong><div class="progress"><i style="width:${percent}%"></i></div><span>${na} não aplicável · base ${denominator}</span></div>`;
+
+$("dailyRows").innerHTML=DATA.checks.map((check,index)=>{
+const entry=dailyEntry(index,date);
+const age=agingFor(index,date,entry);
+const needsAction=age.days!==null;
+return `<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(check.frequency)||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
+}).join("");
+renderCharts(date);
+}
+function dailyRangeStats(dates){
+let done=0,denominator=0,days=0;
+for(const date of dates){
+const stats=dailyStats(date);
+if(!stats)continue;
+done+=stats.done;denominator+=stats.denominator;days++;
+}
+return {done,denominator,days,percent:denominator?100*done/denominator:0};
+}
+function dateRange(start,count){
+return Array.from({length:count},(_,i)=>dateOffset(start,i));
+}
+function datesForMonth(date){
+const [year,month]=date.split("-").map(Number);
+const count=new Date(Date.UTC(year,month,0)).getUTCDate();
+return dateRange(`${year}-${String(month).padStart(2,"0")}-01`,count);
+}
+function weekStart(date){
+const d=new Date(`${date}T00:00:00Z`);
+const weekday=(d.getUTCDay()+6)%7;
+return dateOffset(date,-weekday);
+}
+function drawBars(canvasId,items){
+const canvas=$(canvasId),ctx=canvas.getContext("2d");
+const w=Math.max(280,canvas.clientWidth),h=190,dpr=window.devicePixelRatio||1;
+canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+ctx.clearRect(0,0,w,h);
+const left=32,right=8,top=12,bottom=32,plotH=h-top-bottom,plotW=w-left-right;
+ctx.font="10px Arial";ctx.textAlign="right";ctx.fillStyle="#687987";
+for(let pct=0;pct<=100;pct+=25){const y=top+plotH*(1-pct/100);ctx.strokeStyle="#e4e9ed";ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(`${pct}%`,left-5,y+3)}
+const slot=plotW/items.length,bar=Math.max(3,slot*.62);
+items.forEach((item,i)=>{
+const x=left+i*slot+(slot-bar)/2;
+if(item.percent!==null){const bh=plotH*Math.max(0,Math.min(100,item.percent))/100;ctx.fillStyle="#176b49";ctx.fillRect(x,top+plotH-bh,bar,bh);if(slot>18){ctx.fillStyle="#243442";ctx.textAlign="center";ctx.fillText(`${Math.round(item.percent)}%`,x+bar/2,Math.max(10,top+plotH-bh-4))}}
+else{ctx.fillStyle="#b7c3ca";ctx.fillRect(x,top+plotH-2,bar,2)}
+if(items.length<=7||i%5===0||i===items.length-1){ctx.fillStyle="#526575";ctx.textAlign="center";ctx.fillText(item.label,x+bar/2,h-10)}
+});
+}
+function renderCharts(date){
+const todayStats=dailyStats(date);
+const todayItems=[{label:datePt(date).slice(0,5),percent:todayStats?todayStats.percent:null}];
+drawBars("dailyChart",todayItems);
+$("dailyChartText").textContent=todayStats?`${todayStats.done}/${todayStats.denominator} checagens aplicáveis realizadas; ${todayStats.missed} não realizadas; ${todayStats.unreported} sem registro.`:"Ainda não há registro para este dia.";
+const daysWeek=dateRange(weekStart(date),7);
+const week=dailyRangeStats(daysWeek);
+drawBars("weeklyChart",daysWeek.map(d=>({label:datePt(d).slice(0,5),percent:dailyStats(d)?.percent??null})));
+$("weeklyChartText").textContent=week.days?`${week.percent.toFixed(1).replace(".",",")}% no agregado · ${week.days}/7 dias com registro (${week.done} execuções em ${week.denominator} checagens previstas).`:"Ainda não há registros nesta semana.";
+const daysMonth=datesForMonth(date);
+const month=dailyRangeStats(daysMonth);
+drawBars("monthlyChart",daysMonth.map(d=>({label:datePt(d).slice(0,5),percent:dailyStats(d)?.percent??null})));
+$("monthlyChartText").textContent=month.days?`${month.percent.toFixed(1).replace(".",",")}% no agregado · ${month.days}/${daysMonth.length} dias com registro (${month.done} execuções em ${month.denominator} checagens previstas).`:"Ainda não há registros neste mês.";
+}
+function strainItems(){
+if(!Array.isArray(changes.strains))changes.strains=DATA.strains.map(name=>({strain:name,lot:"",expires:"",activated:""}));
+return changes.strains;
+}
+function subtractDays(date,days){
+if(!date)return "";
+return dateOffset(date,-days);
+}
+function renderStrains(){
+$("strainRows").innerHTML=strainItems().map((item,index)=>{
+const due=subtractDays(item.expires,30);
+const today=localToday();
+const situation=!item.expires?"Informe a validade":item.activated?`Reativada em ${datePt(item.activated)}`:due<=today?"Reativar agora":`Agendada · ${datePt(due)}`;
+return `<tr><td><input class="action-input" aria-label="Cepa" data-kind="strain" data-field="strain" data-index="${index}" value="${esc(item.strain)}"></td><td><input class="action-input" aria-label="Lote" data-kind="strain" data-field="lot" data-index="${index}" value="${esc(item.lot)}"></td><td><input type="date" data-kind="strain" data-field="expires" data-index="${index}" value="${esc(item.expires)}"></td><td>${datePt(due)}</td><td><input type="date" data-kind="strain" data-field="activated" data-index="${index}" value="${esc(item.activated)}"></td><td class="${item.expires&&!item.activated&&due<=today?"late-text":""}">${esc(situation)}</td></tr>`;
+}).join("");
+}
+function render(){
+renderOverview();renderTasks();renderChecks();renderDaily();renderStrains();
+if(changes.updatedAt){const timestamp=new Date(changes.updatedAt).toLocaleString("pt-BR");$("saveInfo").textContent="Última alteração local: "+timestamp;$("dailySaveInfo").textContent="Último registro salvo neste navegador: "+timestamp}
+}
+document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",()=>{
+document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(b===button)));
+document.querySelectorAll(".tab-panel").forEach(panel=>panel.hidden=panel.id!==button.dataset.tab);
+if(button.dataset.tab==="checks")renderDaily();
+}));
+document.addEventListener("change",event=>{
+const el=event.target;
+if(el.dataset.kind==="task"){changes.tasks=changes.tasks||{};changes.tasks[el.dataset.index]=el.value;saveChanges()}
+if(el.dataset.kind==="check"){changes.checks=changes.checks||{};changes.checks[el.dataset.index]={...(changes.checks[el.dataset.index]||{}),status:el.value};saveChanges()}
+if(el.dataset.kind==="check-date"||el.dataset.kind==="check-text"){changes.checks=changes.checks||{};changes.checks[el.dataset.index]={...(changes.checks[el.dataset.index]||{}),[el.dataset.field]:el.value};saveChanges()}
+if(el.dataset.kind==="daily-status"||el.dataset.kind==="daily-field"){
+const date=$("logDate").value;
+changes.daily=changes.daily||{};
+changes.daily[date]=changes.daily[date]||{};
+const entry=changes.daily[date][el.dataset.index]||{};
+entry[el.dataset.kind==="daily-status"?"status":el.dataset.field]=el.value;
+changes.daily[date][el.dataset.index]=entry;
+saveChanges();
+}
+if(el.dataset.kind==="strain"){
+const items=strainItems();
+items[el.dataset.index][el.dataset.field]=el.value;
+saveChanges();
+}
+});
+$("logDate").value=localToday();
+$("logDate").addEventListener("change",renderDaily);
+$("taskSearch").addEventListener("input",renderTasks);
+$("checkSearch").addEventListener("input",renderChecks);
+$("addStrain").addEventListener("click",()=>{
+strainItems().push({strain:"",lot:"",expires:"",activated:""});
+saveChanges();
+});
+$("exportChanges").addEventListener("click",()=>{
+const file=new Blob([JSON.stringify({workbook:DATA,changes,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});
+const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download="acompanhamento-okr-local.json";a.click();URL.revokeObjectURL(url);
+});
+$("resetChanges").addEventListener("click",()=>{
+if(!confirm("Restaurar os status e datas originais do arquivo? Isso apaga as alterações locais neste navegador."))return;
+localStorage.removeItem(STORE);changes={};render();
+});
+window.addEventListener("resize",()=>renderCharts($("logDate").value||localToday()));
+render();
+</script>
+</body>
+</html>
