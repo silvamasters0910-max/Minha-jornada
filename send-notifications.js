@@ -265,6 +265,8 @@ async function executar() {
     if (dispositivo.enabled !== true || !dispositivo.token) continue;
 
     dispositivosAtivos++;
+    const identificadorCurto = documento.id.slice(-6);
+    console.log(`Dispositivo ativo identificado pelo final do UID: ...${identificadorCurto}`);
 
     const timezone =
       typeof dispositivo.timezone === "string" &&
