@@ -1,4 +1,3 @@
-
 import admin from "firebase-admin";
 
 admin.initializeApp({
@@ -7,7 +6,6 @@ admin.initializeApp({
 
 const db = admin.firestore();
 const messaging = admin.messaging();
-
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
 const JANELA_ENVIO_MINUTOS = 9;
 const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
@@ -39,10 +37,7 @@ function adicionarDias(data, quantidade) {
 }
 
 function validarData(data) {
-  if (
-    typeof data !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(data)
-  ) return false;
+  if (typeof data !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
 
   const [ano, mes, dia] = data.split("-").map(Number);
   const d = new Date(Date.UTC(ano, mes - 1, dia));
@@ -53,12 +48,10 @@ function validarData(data) {
 }
 
 function validarHora(hora) {
-  if (
-    typeof hora !== "string" ||
-    !/^\d{2}:\d{2}$/.test(hora)
-  ) return false;
+  if (typeof hora !== "string" || !/^\d{2}:\d{2}$/.test(hora)) return false;
 
   const [h, m] = hora.split(":").map(Number);
+
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 }
 
@@ -66,20 +59,18 @@ function calcularAlerta(dispositivo) {
   const entrada = dispositivo.entry;
   const jornada = Number(dispositivo.jornadaMinutes);
   const intervalo = Number(dispositivo.intervalMinutes);
-  const saldoAnterior = Number(dispositivo.balanceBeforeMinutes ?? 0);
   const dataEntrada = dispositivo.entryDate;
-  
-  if (!validarHora(entrada)) return null;
-  if (!validarData(dataEntrada)) return null;
+  const saldoAnterior = Number(dispositivo.balanceBeforeMinutes ?? 0);
 
-  if (
-    !Number.isFinite(jornada) ||
-    !Number.isFinite(intervalo) ||
-    jornada <= 0 ||
-    intervalo < 0 ||
-    jornada > 1440 ||
-    intervalo > 1440
-  ) return null;
+  if (!validarHora(entrada) || !validarData(dataEntrada)) return null;
+
+  if (!Number.isFinite(jornada) ||
+      !Number.isFinite(intervalo) ||
+      !Number.isFinite(saldoAnterior) ||
+      jornada <= 0 ||
+      intervalo < 0 ||
+      jornada > 1440 ||
+      intervalo > 1440) return null;
 
   const [hora, minuto] = entrada.split(":").map(Number);
 
@@ -88,9 +79,7 @@ function calcularAlerta(dispositivo) {
 
   const deslocamento = Math.floor(totalAlvo / 1440);
   const dataAlvo = adicionarDias(dataEntrada, deslocamento);
-
-  const minutoAlvo =
-    ((totalAlvo % 1440) + 1440) % 1440;
+  const minutoAlvo = ((totalAlvo % 1440) + 1440) % 1440;
 
   return {
     dataEntrada,
@@ -100,7 +89,6 @@ function calcularAlerta(dispositivo) {
   };
 }
 
-/* Reserva transacional do alerta automático. */
 async function reservarEnvio(ref, chaveAlerta) {
   return db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
@@ -119,14 +107,16 @@ async function reservarEnvio(ref, chaveAlerta) {
       reserva?.key === chaveAlerta &&
       Number(reserva.claimedAt) > 0 &&
       agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS
-    ) return false;
+    ) {
+      return false;
+    }
 
     transaction.set(ref, {
       alertClaim: {
         key: chaveAlerta,
         claimedAt: agora
       }
-    }, { merge: true });
+    }, {merge: true});
 
     return true;
   });
@@ -135,9 +125,11 @@ async function reservarEnvio(ref, chaveAlerta) {
 async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
+
     if (!atual.exists) return;
 
     const dados = atual.data();
+
     if (dados.alertClaim?.key !== chaveAlerta) return;
 
     transaction.set(ref, {
@@ -145,20 +137,19 @@ async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
       lastAlertDate: dataAlvo,
       alertClaim: admin.firestore.FieldValue.delete(),
       lastAlertSentAt: Date.now()
-    }, { merge: true });
+    }, {merge: true});
   });
 }
 
 async function liberarReserva(ref, chaveAlerta) {
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-    if (!atual.exists) return;
 
-    if (atual.data().alertClaim?.key !== chaveAlerta) return;
+    if (!atual.exists || atual.data().alertClaim?.key !== chaveAlerta) return;
 
     transaction.set(ref, {
       alertClaim: admin.firestore.FieldValue.delete()
-    }, { merge: true });
+    }, {merge: true});
   });
 }
 
@@ -176,10 +167,9 @@ async function desativarTokenInvalido(ref) {
     enabled: false,
     token: admin.firestore.FieldValue.delete(),
     alertClaim: admin.firestore.FieldValue.delete()
-  }, { merge: true });
+  }, {merge: true});
 }
 
-/* Envio exclusivo do alerta automático da jornada. */
 async function enviarNotificacao(documento, dispositivo, alerta) {
   const ref = documento.ref;
   const chaveAlerta = alerta.chaveAlerta;
@@ -196,23 +186,18 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       token: dispositivo.token,
       data: {
         title: "Minha Jornada",
-        body: "Faltam 10 minutos para completar sua jornada.",
-        tag: `jornada-${alerta.dataAlvo}`,
+        body: "Faltam 10 minutos para a saída ajustada pelo saldo acumulado.",
+        tag: `jornada-${alerta.dataEntrada}`,
         url: "./"
       },
-      android: {
-        priority: "high"
-      },
-      webpush: {
-        headers: {
-          Urgency: "high"
-        }
-      }
+      android: {priority: "high"},
+      webpush: {headers: {Urgency: "high"}}
     });
 
     await confirmarEnvio(ref, chaveAlerta, alerta.dataAlvo);
 
     console.log(`Notificação aceita pelo Firebase para ${documento.id}.`);
+
     return true;
 
   } catch (erro) {
@@ -247,9 +232,7 @@ async function executar() {
   for (const documento of snapshot.docs) {
     const dispositivo = documento.data();
 
-    if (dispositivo.enabled !== true || !dispositivo.token) {
-      continue;
-    }
+    if (dispositivo.enabled !== true || !dispositivo.token) continue;
 
     dispositivosAtivos++;
 
@@ -272,9 +255,7 @@ async function executar() {
     const alerta = calcularAlerta(dispositivo);
 
     if (!alerta) {
-      console.log(
-        `Configuração inválida ou entryDate ausente: ${documento.id}`
-      );
+      console.log(`Configuração inválida ou entryDate ausente: ${documento.id}`);
       configuracoesInvalidas++;
       continue;
     }
@@ -283,18 +264,11 @@ async function executar() {
 
     const diferenca = agora.minutos - alerta.minutoAlvo;
 
-    if (
-      diferenca < 0 ||
-      diferenca > JANELA_ENVIO_MINUTOS
-    ) continue;
+    if (diferenca < 0 || diferenca > JANELA_ENVIO_MINUTOS) continue;
 
     alertasEncontrados++;
 
-    const enviado = await enviarNotificacao(
-      documento,
-      dispositivo,
-      alerta
-    );
+    const enviado = await enviarNotificacao(documento, dispositivo, alerta);
 
     if (enviado) notificacoesEnviadas++;
   }
