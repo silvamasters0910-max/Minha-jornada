@@ -20,7 +20,7 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-const CACHE = "minha-jornada-v5";
+const CACHE = "minha-jornada-v6";
 
 const FILES = [
   "./",
@@ -145,8 +145,8 @@ messaging.onBackgroundMessage(payload => {
     "minha-jornada-aviso";
 
   const destino = dados.url || "./";
-
-  self.registration.showNotification(titulo, {
+  
+  return self.registration.showNotification(titulo, {
     body: corpo,
     icon: "./icon-192.png",
     badge: "./icon-192.png",
