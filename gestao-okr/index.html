@@ -61,12 +61,17 @@ canvas{display:block;width:100%;height:190px}
 </header>
 
 <nav class="tabs" aria-label="Abas da planilha">
-<button class="tab" data-tab="overview" aria-selected="true">OKRs do ciclo</button>
-<button class="tab" data-tab="tasks" aria-selected="false">Plano mensal</button>
-<button class="tab" data-tab="checks" aria-selected="false">Rotinas e registros</button>
+<button class="tab" data-tab="overview" aria-selected="true">OKRs e resultados</button>
+<button class="tab" data-tab="tasks" aria-selected="false">Ações e entregas</button>
+<button class="tab" data-tab="checks" aria-selected="false">Rotinas operacionais</button>
 </nav>
 
 <section id="overview" class="tab-panel">
+<div class="card">
+<h2>Como usar a ferramenta</h2>
+<p class="notice"><strong>OKR:</strong> objetivos definem a direção e resultados-chave medem o resultado. <strong>Ações:</strong> tarefas e entregas apoiam um KR, mas não são o próprio KR. <strong>Rotinas:</strong> checagens ficam no controle operacional, com histórico separado. Essa combinação é mais adequada ao laboratório do que transformar cada checagem em um OKR.</p>
+<p class="small">Os KRs e seus avanços foram preservados conforme a planilha original. A quantidade de tarefas de apoio pode não corresponder à unidade/à meta do KR; por isso o painel mostra os dois acompanhamentos separadamente, sem recalcular o resultado automaticamente.</p>
+</div>
 <div class="card">
 <h2>Visão geral dos OKRs</h2>
 <div class="grid" id="overviewStats"></div>
@@ -95,8 +100,8 @@ canvas{display:block;width:100%;height:190px}
 
 <section id="tasks" class="tab-panel" hidden>
 <div class="card">
-<h2>Plano mensal de execução</h2>
-<p class="small">Escolha o mês para consultar ou planejar. Os controles operacionais recorrentes (KR 05) começam como “A fazer” em cada mês; seu histórico fica preservado. Entregas pontuais mantêm o status até serem concluídas. Ajuste a data-meta conforme o plano do mês.</p>
+<h2>Plano de ações e entregas</h2>
+<p class="small">Cada ação está associada ao objetivo/KR que apoia. Escolha o mês para planejar as atividades recorrentes; elas começam como “A fazer” em cada novo mês, com histórico preservado. Entregas pontuais mantêm o status até serem concluídas. Ajuste a data-meta conforme o plano do mês. Concluir uma ação não altera automaticamente o valor do KR: revise e atualize o resultado medido separadamente.</p>
 <label for="taskMonth">Mês de acompanhamento</label>
 <input id="taskMonth" type="month" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="grid" id="taskStats"></div>
@@ -113,8 +118,8 @@ canvas{display:block;width:100%;height:190px}
 
 <section id="checks" class="tab-panel" hidden>
 <div class="card">
-<h2>Registro diário de checagens</h2>
-<p class="small">Todos os itens são conferidos diariamente. Registre “Não realizada” quando a checagem não foi executada. A idade do atraso começa na primeira data registrada como não realizada e zera quando houver registro de realização.</p>
+<h2>Controle operacional — registros diários</h2>
+<p class="small">Esta lista é o controle das rotinas do processo, não uma lista de KRs. Conforme sua orientação, todos os itens são registrados diariamente. Se uma atividade não foi realizada, selecione “Não realizada”; o sistema mostra o tempo de atraso e a ação sugerida.</p>
 <label for="logDate">Data do registro</label>
 <input id="logDate" type="date" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <p class="small" id="dailySaveInfo">As alterações são locais e serão salvas neste navegador.</p>
@@ -208,6 +213,12 @@ function checkNextDate(i,check,override){
 const manuallySet=override.nextManual??Boolean(override.next);
 return nextReferenceDate(check,override.last??check.last,manuallySet?override.next:"",checkFrequency(i));
 }
+function actionsForKR(id){
+const match=id.match(/^obj(\d+)-kr(\d+)$/i);
+if(!match)return [];
+const key=`Obj ${match[1].padStart(2,"0")} - KR #${match[2].padStart(2,"0")}`;
+return DATA.tasks.map((task,index)=>({task,index})).filter(({task})=>task.objectiveKR===key);
+}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function statusSelect(value,kind,index){
 return `<select aria-label="Status" data-kind="${kind}" data-index="${index}"><option ${value==="A fazer"?"selected":""}>A fazer</option><option ${value==="Em andamento"?"selected":""}>Em andamento</option><option ${value==="Concluído"?"selected":""}>Concluído</option><option ${value==="Bloqueado"?"selected":""}>Bloqueado</option></select>`;
@@ -235,7 +246,17 @@ const late=meta&&meta<today;
 return `<article class="next ${late?"late":""}"><strong>${esc(t.priority)} · ${esc(t.checkpoint)} · ${esc(t.objectiveKR)}</strong><div>${esc(t.task)}</div><div class="small">${esc(t.owner)} · Meta: ${datePt(t.meta)}${late?" · ATRASADA":""}</div>${statusSelect(t.status,"task",t.i)}</article>`;
 }).join("")||"<p>Não há tarefas pendentes no plano.</p>";
 $("objectives").innerHTML=DATA.goals.objectives.map(o=>{
-const krs=o.keyResults.map(k=>`<div class="kr"><div class="kr-head"><span>${esc(k.id.toUpperCase())} — ${esc(k.name)}</span><strong>${k.done}/${k.target}</strong></div><div class="progress"><i style="width:${Math.min(100,k.target?100*k.done/k.target:0)}%"></i></div></div>`).join("");
+const krs=o.keyResults.map(k=>{
+const actions=actionsForKR(k.id);
+const actionDone=actions.filter(({index})=>taskStatus(index)==="Concluído").length;
+const mismatch=actions.length&&actions.length!==k.target
+?`<div class="small late-text">Atenção: ${actions.length} ações estão vinculadas, mas a meta do KR é ${k.target}. Confirme a relação antes de usar a contagem como progresso.</div>`
+:"";
+const actionSummary=actions.length
+?`<div class="small">Ações vinculadas concluídas: ${actionDone}/${actions.length} · status das ações, não o avanço do KR</div>`
+:'<div class="small">Nenhuma ação vinculada na planilha.</div>';
+return `<div class="kr"><div class="kr-head"><span>${esc(k.id.toUpperCase())} — ${esc(k.name)}</span><strong>KR original ${k.done}/${k.target}</strong></div><div class="progress"><i style="width:${Math.min(100,k.target?100*k.done/k.target:0)}%"></i></div>${actionSummary}${mismatch}</div>`;
+}).join("");
 return `<div class="kr"><h3>${esc(o.priority)} · ${esc(o.name)}</h3><div class="small">Progresso registrado na aba original: ${Math.round(o.progress*100)}%</div><div class="progress"><i style="width:${o.progress*100}%"></i></div>${krs}</div>`;
 }).join("");
 }
