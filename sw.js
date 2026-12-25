@@ -17,7 +17,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const CACHE = "minha-jornada-v8";
+const CACHE = "minha-jornada-v9";
 const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -87,9 +87,24 @@ self.addEventListener("fetch", event => {
   })());
 });
 
-// As mensagens de alerta agora incluem o campo "notification" do FCM.
-// O navegador/Android exibe a notificação Web Push em segundo plano.
-// Não chamar showNotification aqui evita duplicar o aviso do sistema.
+// As mensagens do servidor são enviadas como data-only.
+// O Service Worker é responsável por exibir o aviso quando o PWA está fechado.
+messaging.onBackgroundMessage(payload => {
+  const dados = payload?.data || {};
+  const titulo = dados.title || "Minha Jornada";
+  const corpo = dados.body || "Aviso de jornada.";
+
+  return self.registration.showNotification(titulo, {
+    body: corpo,
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: dados.tag || "minha-jornada-aviso",
+    renotify: false,
+    data: {
+      url: dados.url || "./"
+    }
+  });
+});
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
