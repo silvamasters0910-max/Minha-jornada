@@ -79,7 +79,7 @@ canvas{display:block;width:100%;height:190px}
 </div>
 <div class="card">
 <h2>Próximas entregas prioritárias</h2>
-<p class="small">Entregas pontuais e resultados-chave são acompanhados sem reiniciar quando virar o mês. As rotinas recorrentes têm um novo acompanhamento a cada mês, preservando os registros anteriores.</p>
+<p class="small">As atividades do plano reiniciam em cada mês e os registros mensais anteriores ficam preservados. Os resultados-chave continuam medindo o avanço do ciclo e não são reiniciados automaticamente.</p>
 <div id="nextSteps"></div>
 </div>
 <div class="card">
@@ -101,7 +101,7 @@ canvas{display:block;width:100%;height:190px}
 <section id="tasks" class="tab-panel" hidden>
 <div class="card">
 <h2>Plano de ações e entregas</h2>
-<p class="small">Cada ação está associada ao objetivo/KR que apoia. Escolha o mês para planejar as atividades recorrentes; elas começam como “A fazer” em cada novo mês, com histórico preservado. Entregas pontuais mantêm o status até serem concluídas. Ajuste a data-meta conforme o plano do mês. Concluir uma ação não altera automaticamente o valor do KR: revise e atualize o resultado medido separadamente.</p>
+<p class="small">Cada ação está associada ao objetivo/KR que apoia. Ao escolher outro mês, todas as atividades começam como “A fazer”; os registros de cada mês ficam separados. Os prazos do mês e as datas-meta são calculados pelas datas-base e podem ser editados sem alterar o prazo original da planilha. Concluir uma ação não altera automaticamente o valor do KR: revise e atualize o resultado medido separadamente.</p>
 <label for="taskMonth">Mês de acompanhamento</label>
 <input id="taskMonth" type="month" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="grid" id="taskStats"></div>
@@ -109,7 +109,7 @@ canvas{display:block;width:100%;height:190px}
 <input id="taskSearch" type="search" placeholder="Buscar por tarefa, KR, responsável ou checkpoint" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="table-wrap">
 <table>
-<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original</th><th>Data-meta editável</th><th>Status</th><th>Critério de aceite</th></tr></thead>
+<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original (base)</th><th>Prazo no mês</th><th>Data-meta no mês</th><th>Status do mês</th><th>Critério de aceite</th></tr></thead>
 <tbody id="taskRows"></tbody>
 </table>
 </div>
@@ -172,6 +172,7 @@ window.OKR_DATA = {"goals":{"sheet":"Dezembro 2026 - OKR","period":{"start":"202
 "use strict";
 const DATA=window.OKR_DATA;
 const STORE="gestaoOKRDez2026Local_v1";
+const SUPPORT_TASK_IDS=new Set(["task-049","task-050"]);
 const $=id=>document.getElementById(id);
 let changes=readChanges();
 function readChanges(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
@@ -182,10 +183,8 @@ catch{$("saveInfo").textContent="Não foi possível salvar neste navegador. Expo
 render();
 }
 function taskMonth(){return $("taskMonth").value||localToday().slice(0,7)}
-function isRecurringTask(task){return task.objectiveKR.startsWith("Obj 05 -")}
 function taskStatus(i){
 const task=DATA.tasks[i];
-if(!isRecurringTask(task))return changes.tasks?.[i]??task.status;
 const month=taskMonth();
 const monthStatus=changes.monthlyTasks?.[month]?.[i];
 if(monthStatus)return monthStatus;
@@ -203,10 +202,13 @@ return `${year}-${String(monthNumber).padStart(2,"0")}-${String(Math.min(day,las
 }
 function taskMeta(i){
 const month=taskMonth();
-if(isRecurringTask(DATA.tasks[i])){
 return changes.taskDatesByMonth?.[month]?.[i]??shiftDateToMonth(DATA.tasks[i].meta,month);
 }
-return changes.taskDates?.[i]??dateISO(DATA.tasks[i].meta);
+function taskMonthlyDeadline(i){
+const original=dateISO(DATA.tasks[i].originalDeadline);
+if(!original)return "";
+const month=taskMonth();
+return changes.taskDeadlinesByMonth?.[month]?.[i]??shiftDateToMonth(original,month);
 }
 function checkFrequency(i){return changes.checks?.[i]?.frequency??DATA.checks[i].frequency}
 function checkNextDate(i,check,override){
@@ -248,12 +250,15 @@ return `<article class="next ${late?"late":""}"><strong>${esc(t.priority)} · ${
 $("objectives").innerHTML=DATA.goals.objectives.map(o=>{
 const krs=o.keyResults.map(k=>{
 const actions=actionsForKR(k.id);
-const actionDone=actions.filter(({index})=>taskStatus(index)==="Concluído").length;
-const mismatch=actions.length&&actions.length!==k.target
-?`<div class="small late-text">Atenção: ${actions.length} ações estão vinculadas, mas a meta do KR é ${k.target}. Confirme a relação antes de usar a contagem como progresso.</div>`
+const measuredActions=actions.filter(({task})=>!SUPPORT_TASK_IDS.has(task.id));
+const supportActions=actions.filter(({task})=>SUPPORT_TASK_IDS.has(task.id));
+const actionDone=measuredActions.filter(({index})=>taskStatus(index)==="Concluído").length;
+const supportDone=supportActions.filter(({index})=>taskStatus(index)==="Concluído").length;
+const mismatch=measuredActions.length&&measuredActions.length!==k.target
+?`<div class="small late-text">Atenção: ${measuredActions.length} ações de resultado estão vinculadas, mas a meta do KR é ${k.target}. Confirme a relação antes de usar a contagem como progresso.</div>`
 :"";
 const actionSummary=actions.length
-?`<div class="small">Ações vinculadas concluídas: ${actionDone}/${actions.length} · status das ações, não o avanço do KR</div>`
+?`<div class="small">Ações de resultado concluídas: ${actionDone}/${measuredActions.length} · status das ações, não o avanço do KR</div>${supportActions.length?`<div class="small">Ações de apoio (não contam na meta): ${supportDone}/${supportActions.length} concluídas</div>`:""}`
 :'<div class="small">Nenhuma ação vinculada na planilha.</div>';
 return `<div class="kr"><div class="kr-head"><span>${esc(k.id.toUpperCase())} — ${esc(k.name)}</span><strong>KR original ${k.done}/${k.target}</strong></div><div class="progress"><i style="width:${Math.min(100,k.target?100*k.done/k.target:0)}%"></i></div>${actionSummary}${mismatch}</div>`;
 }).join("");
@@ -269,8 +274,10 @@ const hay=[t.priority,t.objectiveKR,t.checkpoint,t.task,t.owner,t.originalDeadli
 if(search&&!hay.includes(search))return "";
 const meta=taskMeta(i);
 const metaField=meta?`<input type="date" aria-label="Data-meta de ${esc(t.task)}" data-kind="task-date" data-index="${i}" value="${esc(meta)}">`:"—";
-const frequencyTag=isRecurringTask(t)?'<div class="small">Rotina mensal · reinicia por mês</div>':'<div class="small">Entrega pontual</div>';
-return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${metaField}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
+const monthlyDeadline=taskMonthlyDeadline(i);
+const deadlineField=monthlyDeadline?`<input type="date" aria-label="Prazo no mês de ${esc(t.task)}" data-kind="task-deadline" data-index="${i}" value="${esc(monthlyDeadline)}">`:esc(t.originalDeadline)||"—";
+const frequencyTag=SUPPORT_TASK_IDS.has(t.id)?'<div class="small">Ação de apoio · ciclo mensal · fora da contagem do KR</div>':'<div class="small">Ciclo mensal · status reinicia no mês</div>';
+return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${deadlineField}</td><td>${metaField}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
 }).join("");
 }
 function renderChecks(){
@@ -463,26 +470,26 @@ const el=event.target;
 if(el.id==="taskMonth"){changes.selectedMonth=el.value;saveChanges();return}
 if(el.dataset.kind==="task"){
 const index=Number(el.dataset.index);
-if(isRecurringTask(DATA.tasks[index])){
 changes.monthlyTasks=changes.monthlyTasks||{};
 changes.monthlyTasks[taskMonth()]=changes.monthlyTasks[taskMonth()]||{};
 changes.monthlyTasks[taskMonth()][index]=el.value;
-}else{
-changes.tasks=changes.tasks||{};
-changes.tasks[index]=el.value;
-}
+changes.monthlyTasks=changes.monthlyTasks||{};
+changes.monthlyTasks[taskMonth()]=changes.monthlyTasks[taskMonth()]||{};
+changes.monthlyTasks[taskMonth()][index]=el.value;
 saveChanges();
 }
 if(el.dataset.kind==="task-date"){
 const index=Number(el.dataset.index);
-if(isRecurringTask(DATA.tasks[index])){
 changes.taskDatesByMonth=changes.taskDatesByMonth||{};
 changes.taskDatesByMonth[taskMonth()]=changes.taskDatesByMonth[taskMonth()]||{};
 changes.taskDatesByMonth[taskMonth()][index]=el.value;
-}else{
-changes.taskDates=changes.taskDates||{};
-changes.taskDates[index]=el.value;
+saveChanges();
 }
+if(el.dataset.kind==="task-deadline"){
+const index=Number(el.dataset.index);
+changes.taskDeadlinesByMonth=changes.taskDeadlinesByMonth||{};
+changes.taskDeadlinesByMonth[taskMonth()]=changes.taskDeadlinesByMonth[taskMonth()]||{};
+changes.taskDeadlinesByMonth[taskMonth()][index]=el.value;
 saveChanges();
 }
 if(el.dataset.kind==="check-date"||el.dataset.kind==="check-text"){
