@@ -478,6 +478,19 @@ mostrarRegistro();
 atualizarResumo();
 calcular();
 
+// Se um registro antigo for corrigido, o saldo acumulado muda.
+// Sincroniza novamente o saldo usado pelo servidor de notificações.
+salvarConfiguracaoPush().then(()=>{
+  if(avisoAtivo){
+    $("statusAviso").textContent=
+      "Notificações ativadas. Jornada e saldo sincronizados com o Firebase.";
+  }
+}).catch(erro=>{
+  console.error("Erro ao sincronizar saldo após registrar saída:",erro);
+  $("statusAviso").textContent=
+    "Registro salvo neste aparelho, mas não foi possível atualizar o saldo das notificações no Firebase.";
+});
+
 $("saidaReal").value="";
 
 alert(
