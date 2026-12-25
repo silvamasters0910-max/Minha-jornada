@@ -189,16 +189,39 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
   }
 
   try {
+    const titulo = "Minha Jornada";
+    const corpo = `Faltam 10 minutos para a saída ajustada às ${alerta.horarioSaida}.`;
+    const tag = `jornada-${alerta.dataEntrada}`;
+    const linkApp = "https://minha-jornada-7beb1.web.app/";
+
     await messaging.send({
       token: dispositivo.token,
+      notification: {
+        title: titulo,
+        body: corpo
+      },
       data: {
-        title: "Minha Jornada",
-        body: `Faltam 10 minutos para a saída ajustada às ${alerta.horarioSaida}.`,
-        tag: `jornada-${alerta.dataEntrada}`,
-        url: "./"
+        title: titulo,
+        body: corpo,
+        tag,
+        url: linkApp
       },
       android: {priority: "high"},
-      webpush: {headers: {Urgency: "high"}}
+      webpush: {
+        headers: {
+          Urgency: "high",
+          TTL: "3600"
+        },
+        notification: {
+          title: titulo,
+          body: corpo,
+          tag,
+          renotify: false
+        },
+        fcmOptions: {
+          link: linkApp
+        }
+      }
     });
 
     await confirmarEnvio(ref, chaveAlerta, alerta.dataAlvo);
