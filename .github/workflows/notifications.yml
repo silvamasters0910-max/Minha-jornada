@@ -2,19 +2,9 @@ name: Notificações Minha Jornada
 
 on:
   schedule:
-    # Execução principal a cada 5 minutos.
+    # Verificação automática a cada 5 minutos (horário UTC).
     - cron: "*/5 * * * *"
-    # Segunda janela defasada para reduzir lacunas quando o agendamento principal atrasar.
-    - cron: "2-59/5 * * * *"
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "send-notifications.js"
-      - ".github/workflows/notifications.yml"
-      - "package.json"
-      - "package-lock.json"
 
 concurrency:
   group: minha-jornada-notificacoes
@@ -26,7 +16,7 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Baixar código do repositório
@@ -51,7 +41,7 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Instalar dependências
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Validar credencial Firebase
         run: |
