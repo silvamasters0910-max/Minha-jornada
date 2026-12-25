@@ -17,7 +17,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const CACHE = "minha-jornada-v6";
+const CACHE = "minha-jornada-v7";
 const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -99,6 +99,8 @@ messaging.onBackgroundMessage(payload => {
     body,
     tag,
     renotify: false,
+    silent: false,
+    vibrate: [300, 150, 300],
     data: {url: destination}
   });
 });
