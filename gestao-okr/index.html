@@ -57,36 +57,37 @@ canvas{display:block;width:100%;height:190px}
 <main class="wrap">
 <header>
 <h1>Gestão OKR — Laboratório</h1>
-<p>Plano de dezembro 2026 e referência de checagens · arquivo local, independente do controle de ponto</p>
+<p>OKRs e plano mensal de execução · painel independente do controle de ponto</p>
 </header>
 
 <nav class="tabs" aria-label="Abas da planilha">
-<button class="tab" data-tab="overview" aria-selected="true">Dezembro 2026 - OKR</button>
-<button class="tab" data-tab="tasks" aria-selected="false">Plano de Ação e Tarefas</button>
-<button class="tab" data-tab="checks" aria-selected="false">Checagens (Referência)</button>
+<button class="tab" data-tab="overview" aria-selected="true">OKRs do ciclo</button>
+<button class="tab" data-tab="tasks" aria-selected="false">Plano mensal</button>
+<button class="tab" data-tab="checks" aria-selected="false">Rotinas e registros</button>
 </nav>
 
 <section id="overview" class="tab-panel">
 <div class="card">
-<h2>Visão geral do ciclo</h2>
+<h2>Visão geral dos OKRs</h2>
 <div class="grid" id="overviewStats"></div>
 <div id="countWarning" class="warning" style="margin-top:12px"></div>
 </div>
 <div class="card">
-<h2>Próximos passos prioritários</h2>
-<p class="small">Tarefas pendentes ordenadas por prioridade e data-meta. Marcar uma tarefa concluída atualiza o resumo da aba de tarefas.</p>
+<h2>Próximas entregas prioritárias</h2>
+<p class="small">Entregas pontuais e resultados-chave são acompanhados sem reiniciar quando virar o mês. As rotinas recorrentes têm um novo acompanhamento a cada mês, preservando os registros anteriores.</p>
 <div id="nextSteps"></div>
 </div>
 <div class="card">
-<h2>Objetivos e resultados-chave (dados da aba original)</h2>
+<h2>Objetivos e resultados-chave do plano original</h2>
+<p class="small">Os objetivos e KRs são resultados do ciclo, não tarefas mensais: revise o avanço no fechamento e preserve o histórico; renove apenas as rotinas e o plano de execução do mês.</p>
 <div id="objectives"></div>
 </div>
 <div class="card">
-<h2>Salvar e privacidade</h2>
-<p class="notice">Este painel não é publicado nem se conecta ao controle de ponto. As alterações ficam neste navegador/arquivo e não são sincronizadas com outros dispositivos. Use “Exportar acompanhamento” para guardar uma cópia JSON das alterações.</p>
+<h2>Armazenamento e privacidade</h2>
+<p class="warning">Este painel está publicado em um site público: qualquer pessoa com o endereço pode consultar a página e os dados fixos do plano. Não registre dados de pacientes, informações confidenciais ou outros dados pessoais. As alterações de acompanhamento ficam neste navegador e não são sincronizadas entre dispositivos; exporte um backup JSON regularmente.</p>
 <div class="actions">
 <button class="primary" id="exportChanges">Exportar acompanhamento</button>
-<button class="secondary" id="resetChanges">Restaurar status original do arquivo</button>
+<button class="secondary" id="resetChanges">Restaurar dados deste navegador</button>
 </div>
 <p class="small" id="saveInfo"></p>
 </div>
@@ -94,14 +95,16 @@ canvas{display:block;width:100%;height:190px}
 
 <section id="tasks" class="tab-panel" hidden>
 <div class="card">
-<h2>Plano de Ação e Tarefas</h2>
+<h2>Plano mensal de execução</h2>
+<p class="small">Escolha o mês para consultar ou planejar. Os controles operacionais recorrentes (KR 05) começam como “A fazer” em cada mês; seu histórico fica preservado. Entregas pontuais mantêm o status até serem concluídas. Ajuste a data-meta conforme o plano do mês.</p>
+<label for="taskMonth">Mês de acompanhamento</label>
+<input id="taskMonth" type="month" style="padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="grid" id="taskStats"></div>
-<p class="small">Os campos de status podem ser alterados aqui; a alteração fica salva localmente neste navegador.</p>
 <label for="taskSearch">Filtrar tarefas</label>
 <input id="taskSearch" type="search" placeholder="Buscar por tarefa, KR, responsável ou checkpoint" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="table-wrap">
 <table>
-<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original</th><th>Meta OKR</th><th>Status</th><th>Critério de aceite</th></tr></thead>
+<thead><tr><th>Prioridade</th><th>Objetivo/KR</th><th>Checkpoint</th><th>Tarefa / Validação</th><th>Responsável</th><th>Prazo original</th><th>Data-meta editável</th><th>Status</th><th>Critério de aceite</th></tr></thead>
 <tbody id="taskRows"></tbody>
 </table>
 </div>
@@ -150,7 +153,7 @@ canvas{display:block;width:100%;height:190px}
 <input id="checkSearch" type="search" placeholder="Buscar item, método ou frequência" style="width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px">
 <div class="table-wrap">
 <table>
-<thead><tr><th>Item</th><th>Como checar</th><th>Frequência</th><th>Última checagem</th><th>Próxima checagem</th><th>Status</th><th>Quem realizou</th><th>Base da frequência</th></tr></thead>
+<thead><tr><th>Item</th><th>Como checar</th><th>Frequência editável</th><th>Última checagem</th><th>Próxima checagem editável</th><th>Quem realizou</th><th>Base da frequência</th></tr></thead>
 <tbody id="checkRows"></tbody>
 </table>
 </div>
@@ -173,10 +176,38 @@ try{localStorage.setItem(STORE,JSON.stringify(changes));$("saveInfo").textConten
 catch{$("saveInfo").textContent="Não foi possível salvar neste navegador. Exporte o acompanhamento antes de fechar.";$("dailySaveInfo").textContent="Não foi possível salvar localmente. Exporte o acompanhamento antes de fechar."}
 render();
 }
-function taskStatus(i){return changes.tasks?.[i]??DATA.tasks[i].status}
-function checkStatus(i){return changes.checks?.[i]?.status??DATA.checks[i].status}
+function taskMonth(){return $("taskMonth").value||localToday().slice(0,7)}
+function isRecurringTask(task){return task.objectiveKR.startsWith("Obj 05 -")}
+function taskStatus(i){
+const task=DATA.tasks[i];
+if(!isRecurringTask(task))return changes.tasks?.[i]??task.status;
+const month=taskMonth();
+const monthStatus=changes.monthlyTasks?.[month]?.[i];
+if(monthStatus)return monthStatus;
+return month===DATA.goals.period.start.slice(0,7)?changes.tasks?.[i]??task.status:"A fazer";
+}
 function dateISO(value){if(!value)return "";if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;const p=value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return p?`${p[3]}-${p[2]}-${p[1]}`:""}
 function datePt(value){if(!value)return "—";const iso=dateISO(value);if(!iso)return value;const p=iso.split("-");return `${p[2]}/${p[1]}/${p[0]}`}
+function shiftDateToMonth(value,month){
+const iso=dateISO(value);
+if(!iso||!month)return iso;
+const [year,monthNumber]=month.split("-").map(Number);
+const day=Number(iso.slice(8,10));
+const lastDay=new Date(Date.UTC(year,monthNumber,0)).getUTCDate();
+return `${year}-${String(monthNumber).padStart(2,"0")}-${String(Math.min(day,lastDay)).padStart(2,"0")}`;
+}
+function taskMeta(i){
+const month=taskMonth();
+if(isRecurringTask(DATA.tasks[i])){
+return changes.taskDatesByMonth?.[month]?.[i]??shiftDateToMonth(DATA.tasks[i].meta,month);
+}
+return changes.taskDates?.[i]??dateISO(DATA.tasks[i].meta);
+}
+function checkFrequency(i){return changes.checks?.[i]?.frequency??DATA.checks[i].frequency}
+function checkNextDate(i,check,override){
+const manuallySet=override.nextManual??Boolean(override.next);
+return nextReferenceDate(check,override.last??check.last,manuallySet?override.next:"",checkFrequency(i));
+}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function statusSelect(value,kind,index){
 return `<select aria-label="Status" data-kind="${kind}" data-index="${index}"><option ${value==="A fazer"?"selected":""}>A fazer</option><option ${value==="Em andamento"?"selected":""}>Em andamento</option><option ${value==="Concluído"?"selected":""}>Concluído</option><option ${value==="Bloqueado"?"selected":""}>Bloqueado</option></select>`;
@@ -194,7 +225,7 @@ $("overviewStats").innerHTML=
 $("countWarning").innerHTML=`A aba “Plano de Ação e Tarefas” declara <strong>${DATA.summary.declaredDone}/${DATA.summary.declaredTotal} (${DATA.summary.declaredPercent}%)</strong>, mas suas linhas contêm <strong>${DATA.summary.actualDone}/${DATA.summary.actualTotal} (${DATA.summary.actualPercent}%)</strong>. A diferença foi preservada e sinalizada, não corrigida por suposição.`;
 const order={P1:1,P2:2,P3:3};
 const today=new Date().toLocaleDateString("en-CA");
-const upcoming=DATA.tasks.map((t,i)=>({...t,i,status:taskStatus(i)}))
+const upcoming=DATA.tasks.map((t,i)=>({...t,i,meta:taskMeta(i),status:taskStatus(i)}))
 .filter(t=>t.status!=="Concluído")
 .sort((a,b)=>(order[a.priority]||9)-(order[b.priority]||9)||dateISO(a.meta).localeCompare(dateISO(b.meta)))
 .slice(0,5);
@@ -211,25 +242,27 @@ return `<div class="kr"><h3>${esc(o.priority)} · ${esc(o.name)}</h3><div class=
 function renderTasks(){
 const search=$("taskSearch").value.trim().toLocaleLowerCase("pt-BR");
 const done=DATA.tasks.filter((_,i)=>taskStatus(i)==="Concluído").length;
-$("taskStats").innerHTML=`<div class="stat"><span>Entregas na lista</span><strong>${DATA.tasks.length}</strong></div><div class="stat"><span>Concluídas agora</span><strong>${done}</strong></div><div class="stat"><span>Pendentes/bloqueadas</span><strong>${DATA.tasks.length-done}</strong></div>`;
+$("taskStats").innerHTML=`<div class="stat"><span>Mês selecionado</span><strong>${new Date(`${taskMonth()}-01T00:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</strong></div><div class="stat"><span>Entregas concluídas</span><strong>${done}/${DATA.tasks.length}</strong></div><div class="stat"><span>Pendentes/bloqueadas</span><strong>${DATA.tasks.length-done}</strong></div>`;
 $("taskRows").innerHTML=DATA.tasks.map((t,i)=>{
 const hay=[t.priority,t.objectiveKR,t.checkpoint,t.task,t.owner,t.originalDeadline,t.meta,t.notes].join(" ").toLocaleLowerCase("pt-BR");
 if(search&&!hay.includes(search))return "";
-return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${datePt(t.meta)}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
+const meta=taskMeta(i);
+const metaField=meta?`<input type="date" aria-label="Data-meta de ${esc(t.task)}" data-kind="task-date" data-index="${i}" value="${esc(meta)}">`:"—";
+const frequencyTag=isRecurringTask(t)?'<div class="small">Rotina mensal · reinicia por mês</div>':'<div class="small">Entrega pontual</div>';
+return `<tr><td>${esc(t.priority)}</td><td>${esc(t.objectiveKR)}${frequencyTag}</td><td>${esc(t.checkpoint)}</td><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${datePt(t.originalDeadline)}</td><td>${metaField}</td><td>${statusSelect(taskStatus(i),"task",i)}</td><td>${esc(t.notes)||"—"}</td></tr>`;
 }).join("");
 }
 function renderChecks(){
 const search=$("checkSearch").value.trim().toLocaleLowerCase("pt-BR");
-const done=DATA.checks.filter((_,i)=>checkStatus(i)==="Concluído").length;
-$("checkStats").innerHTML=`<div class="stat"><span>Itens de referência</span><strong>${DATA.checks.length}</strong></div><div class="stat"><span>Concluídos no arquivo</span><strong>${done}</strong></div><div class="stat"><span>Para fazer</span><strong>${DATA.checks.length-done}</strong></div>`;
+$("checkStats").innerHTML=`<div class="stat"><span>Atividades de referência</span><strong>${DATA.checks.length}</strong></div><div class="stat"><span>Próximas datas preenchidas</span><strong>${DATA.checks.filter((c,i)=>Boolean(checkNextDate(i,c,changes.checks?.[i]||{}))).length}</strong></div><div class="stat"><span>Registro de execução</span><strong>Diário</strong></div>`;
 $("checkRows").innerHTML=DATA.checks.map((c,i)=>{
 const override=changes.checks?.[i]||{};
-const hay=Object.values(c).join(" ").toLocaleLowerCase("pt-BR");
+const frequency=checkFrequency(i);
+const hay=[...Object.values(c),frequency].join(" ").toLocaleLowerCase("pt-BR");
 if(search&&!hay.includes(search))return "";
 const last=override.last??c.last;
-const next=nextReferenceDate(c,last,override.next);
-const recurring=/Toda (terça|quinta|sexta)-feira|Semanal — toda terça-feira|A cada 15 dias/.test(c.frequency);
-return `<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td>${esc(c.frequency)||"—"}</td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td>${recurring?datePt(next):`<input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(override.next??c.next)}">`}</td><td>${statusSelect(checkStatus(i),"check",i)}</td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
+const next=checkNextDate(i,c,override);
+return `<tr><td>${esc(c.item)}</td><td>${esc(c.how)}</td><td><input type="text" aria-label="Frequência de ${esc(c.item)}" data-kind="check-text" data-field="frequency" data-index="${i}" value="${esc(frequency)}"></td><td><input type="date" data-kind="check-date" data-field="last" data-index="${i}" value="${esc(last)}"></td><td><input type="date" data-kind="check-date" data-field="next" data-index="${i}" value="${esc(next)}"></td><td><input type="text" aria-label="Quem realizou" data-kind="check-text" data-field="who" data-index="${i}" value="${esc(override.who??c.who)}"></td><td>${esc(c.basis)||"—"}</td></tr>`;
 }).join("");
 }
 function localToday(){
@@ -244,15 +277,25 @@ return d.toISOString().slice(0,10);
 function dateDistance(start,end){
 return Math.floor((Date.parse(`${end}T00:00:00Z`)-Date.parse(`${start}T00:00:00Z`))/86400000);
 }
-function nextReferenceDate(check,last,manual){
-if(check.frequency==="A cada 15 dias")return last?dateOffset(last,15):"";
-const weekday=check.frequency.includes("terça-feira")?2:check.frequency.includes("quinta-feira")?4:check.frequency.includes("sexta-feira")?5:null;
+function nextReferenceDate(check,last,manual,frequency=check.frequency){
+if(manual)return manual;
+if(frequency==="A cada 15 dias")return last?dateOffset(last,15):"";
+const weekday=frequency.includes("terça-feira")?2:frequency.includes("quinta-feira")?4:frequency.includes("sexta-feira")?5:null;
 if(weekday!==null){
 const today=localToday();
-const current=new Date(`${today}T00:00:00Z`).getUTCDay();
-return dateOffset(today,(weekday-current+7)%7);
+const from=last||today;
+const current=new Date(`${from}T00:00:00Z`).getUTCDay();
+const distance=(weekday-current+7)%7;
+return dateOffset(from,distance===0&&last?7:distance);
 }
-return manual??check.next;
+if(frequency==="Semanal")return last?dateOffset(last,7):check.next;
+if(frequency==="Mensal"&&last){
+const nextMonth=new Date(`${last}T00:00:00Z`);
+nextMonth.setUTCDate(1);
+nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
+return shiftDateToMonth(last,nextMonth.toISOString().slice(0,7));
+}
+return check.next;
 }
 function dailyEntry(index,date=$("logDate").value){
 return changes.daily?.[date]?.[index]||{};
@@ -313,7 +356,7 @@ $("dailyRows").innerHTML=DATA.checks.map((check,index)=>{
 const entry=dailyEntry(index,date);
 const age=agingFor(index,date,entry);
 const needsAction=age.days!==null;
-return `<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(check.frequency)||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
+return `<tr><td>${esc(check.item)}<div class="small">${esc(check.how)}</div></td><td>${esc(checkFrequency(index))||"—"}</td><td><select aria-label="Registro diário de ${esc(check.item)}" data-kind="daily-status" data-index="${index}"><option value="" ${!entry.status?"selected":""}>Não registrado</option><option value="done" ${entry.status==="done"?"selected":""}>Realizada</option><option value="missed" ${entry.status==="missed"?"selected":""}>Não realizada</option><option value="na" ${entry.status==="na"?"selected":""}>Não aplicável hoje</option></select></td><td class="${age.days!==null&&age.days>0?"late-text":""}">${esc(age.label)}</td><td>${needsAction?`<div class="small">${esc(suggestedAction(age))}</div>`:"—"}<input class="action-input" aria-label="Ação corretiva para ${esc(check.item)}" data-kind="daily-field" data-field="action" data-index="${index}" value="${esc(entry.action||"")}" placeholder="Registrar ação / próximo passo"></td><td><input class="action-input" aria-label="Responsável por ${esc(check.item)}" data-kind="daily-field" data-field="owner" data-index="${index}" value="${esc(entry.owner||"")}" placeholder="Responsável"></td></tr>`;
 }).join("");
 renderCharts(date);
 }
@@ -396,9 +439,40 @@ if(button.dataset.tab==="checks")renderDaily();
 }));
 document.addEventListener("change",event=>{
 const el=event.target;
-if(el.dataset.kind==="task"){changes.tasks=changes.tasks||{};changes.tasks[el.dataset.index]=el.value;saveChanges()}
-if(el.dataset.kind==="check"){changes.checks=changes.checks||{};changes.checks[el.dataset.index]={...(changes.checks[el.dataset.index]||{}),status:el.value};saveChanges()}
-if(el.dataset.kind==="check-date"||el.dataset.kind==="check-text"){changes.checks=changes.checks||{};changes.checks[el.dataset.index]={...(changes.checks[el.dataset.index]||{}),[el.dataset.field]:el.value};saveChanges()}
+if(el.id==="taskMonth"){changes.selectedMonth=el.value;saveChanges();return}
+if(el.dataset.kind==="task"){
+const index=Number(el.dataset.index);
+if(isRecurringTask(DATA.tasks[index])){
+changes.monthlyTasks=changes.monthlyTasks||{};
+changes.monthlyTasks[taskMonth()]=changes.monthlyTasks[taskMonth()]||{};
+changes.monthlyTasks[taskMonth()][index]=el.value;
+}else{
+changes.tasks=changes.tasks||{};
+changes.tasks[index]=el.value;
+}
+saveChanges();
+}
+if(el.dataset.kind==="task-date"){
+const index=Number(el.dataset.index);
+if(isRecurringTask(DATA.tasks[index])){
+changes.taskDatesByMonth=changes.taskDatesByMonth||{};
+changes.taskDatesByMonth[taskMonth()]=changes.taskDatesByMonth[taskMonth()]||{};
+changes.taskDatesByMonth[taskMonth()][index]=el.value;
+}else{
+changes.taskDates=changes.taskDates||{};
+changes.taskDates[index]=el.value;
+}
+saveChanges();
+}
+if(el.dataset.kind==="check-date"||el.dataset.kind==="check-text"){
+changes.checks=changes.checks||{};
+const index=el.dataset.index;
+const current=changes.checks[index]||{};
+changes.checks[index]={...current,[el.dataset.field]:el.value};
+if(el.dataset.field==="next")changes.checks[index].nextManual=true;
+if(el.dataset.field==="last"||el.dataset.field==="frequency")changes.checks[index].nextManual=false;
+saveChanges();
+}
 if(el.dataset.kind==="daily-status"||el.dataset.kind==="daily-field"){
 const date=$("logDate").value;
 changes.daily=changes.daily||{};
@@ -414,6 +488,8 @@ items[el.dataset.index][el.dataset.field]=el.value;
 saveChanges();
 }
 });
+$("taskMonth").value=changes.selectedMonth||localToday().slice(0,7);
+$("taskMonth").addEventListener("change",()=>{changes.selectedMonth=$("taskMonth").value;saveChanges()});
 $("logDate").value=localToday();
 $("logDate").addEventListener("change",renderDaily);
 $("taskSearch").addEventListener("input",renderTasks);
@@ -427,7 +503,7 @@ const file=new Blob([JSON.stringify({workbook:DATA,changes,exportedAt:new Date()
 const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download="acompanhamento-okr-local.json";a.click();URL.revokeObjectURL(url);
 });
 $("resetChanges").addEventListener("click",()=>{
-if(!confirm("Restaurar os status e datas originais do arquivo? Isso apaga as alterações locais neste navegador."))return;
+if(!confirm("Apagar os status, datas e históricos salvos neste navegador? Exporte um backup JSON antes, se quiser preservá-los."))return;
 localStorage.removeItem(STORE);changes={};render();
 });
 window.addEventListener("resize",()=>renderCharts($("logDate").value||localToday()));
