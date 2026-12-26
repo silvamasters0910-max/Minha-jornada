@@ -218,7 +218,7 @@ import { getAuth, signInAnonymously } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 import {
-getFirestore, doc, setDoc, getDoc, onSnapshot
+getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction
 } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -370,17 +370,41 @@ return {registros:combinado,localVenceu,remotoVenceu};
 function agendarGravacaoHistoricoFirebase(registros=carregarRegistros()){
 if(!db || !usuario || !sincronizacaoHistoricoAtiva)return;
 if(temporizadorHistoricoFirebase)clearTimeout(temporizadorHistoricoFirebase);
+
 const copia=JSON.parse(JSON.stringify(registros));
 temporizadorHistoricoFirebase=setTimeout(()=>{
 temporizadorHistoricoFirebase=null;
 const referencia=doc(db,"devices",usuario.uid);
-const operacao=filaHistoricoFirebase.catch(()=>{}).then(()=>setDoc(referencia,{
-records:copia,
+
+// Transação: lê a versão mais recente do documento e mescla por data.
+// Evita que duas gravações concorrentes substituam o histórico inteiro
+// com cópias desatualizadas. Nunca remove datas existentes no Firestore.
+const operacao=filaHistoricoFirebase.catch(()=>{}).then(()=>runTransaction(db,async transacao=>{
+const snapshot=await transacao.get(referencia);
+const dados=snapshot.exists()?snapshot.data():{};
+const remoto=dados.records && typeof dados.records==="object"
+?dados.records:{};
+const mesclado={...remoto};
+
+for(const [data,registroLocal] of Object.entries(copia)){
+if(!registroLocal || typeof registroLocal!=="object")continue;
+const registroRemoto=remoto[data];
+if(!registroRemoto ||
+timestampRegistro(registroLocal)>=timestampRegistro(registroRemoto)){
+mesclado[data]=registroLocal;
+}
+}
+
+transacao.set(referencia,{
+records:mesclado,
 recordsUpdatedAt:Date.now()
-},{merge:true}));
+},{merge:true});
+return mesclado;
+}));
+
 filaHistoricoFirebase=operacao;
 operacao.then(()=>{
-$("statusAviso").textContent="Histórico salvo neste aparelho e sincronizado com o Firebase.";
+console.log("Histórico reconciliado e confirmado no Firestore.");
 }).catch(erro=>{
 console.error("Falha ao sincronizar histórico com o Firebase:",erro);
 $("statusAviso").textContent="Histórico preservado neste aparelho, mas a sincronização com o Firebase falhou.";
