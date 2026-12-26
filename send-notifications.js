@@ -109,12 +109,23 @@ async function confirmarEnvio(ref, chaveAlerta, dataAlvo, tipo) {
     if (!atual.exists) return;
     const dados = atual.data();
     if (dados[campoReserva]?.key !== chaveAlerta) return;
-    transaction.set(ref, {
+    const enviadoEm = Date.now();
+    const camposAtualizados = {
       [campoUltimo]: chaveAlerta,
       [tipo === "alarm" ? "lastAlarmDate" : "lastNotificationDate"]: dataAlvo,
       [campoReserva]: admin.firestore.FieldValue.delete(),
-      [tipo === "alarm" ? "lastAlarmSentAt" : "lastNotificationSentAt"]: Date.now()
-    }, {merge: true});
+      [tipo === "alarm" ? "lastAlarmSentAt" : "lastNotificationSentAt"]: enviadoEm
+    };
+
+    // Mantém compatibilidade com versões antigas do aplicativo que ainda
+    // consultam os campos lastAlert* para acompanhar o alarme.
+    if (tipo === "alarm") {
+      camposAtualizados.lastAlertKey = chaveAlerta;
+      camposAtualizados.lastAlertDate = dataAlvo;
+      camposAtualizados.lastAlertSentAt = enviadoEm;
+    }
+
+    transaction.set(ref, camposAtualizados, {merge: true});
   });
 }
 
