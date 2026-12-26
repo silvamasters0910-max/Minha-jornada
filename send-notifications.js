@@ -235,6 +235,14 @@ async function executar() {
 
     if (dispositivo.enabled !== true || !dispositivo.token) continue;
 
+    // Android nativo agenda localmente os dois eventos no AlarmManager.
+    // Enviar FCM para esse mesmo aparelho duplicaria a notificação de 15 min
+    // e o alarme de 10 min. O FCM permanece reservado às instalações web.
+    if (dispositivo.platform === "android") {
+      console.log(`FCM ignorado para Android nativo; eventos locais: ${documento.id.slice(-6)}`);
+      continue;
+    }
+
     dispositivosAtivos++;
     const identificadorCurto = documento.id.slice(-6);
     console.log(`Dispositivo ativo identificado pelo final do UID: ...${identificadorCurto}`);
