@@ -1043,6 +1043,8 @@ minutos(entrada)+jornada+intervalo-saldoAnterior-10
 // Captura os valores desta edição. As gravações são enfileiradas para
 // impedir que uma gravação antiga termine depois e sobrescreva a nova.
 const configuracao={
+platform:window.Capacitor?.getPlatform?.() || "web",
+appVersion:"1.2.2",
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
