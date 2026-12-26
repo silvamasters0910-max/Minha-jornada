@@ -1066,7 +1066,10 @@ if(agora>=alvoAlarme.getTime() &&
 
 async function agendarAlarmeNativo(){
   const plugin=window.Capacitor?.Plugins?.NativeAlarm;
-  if(!plugin || typeof plugin.schedule!=="function") return;
+  if(!plugin || typeof plugin.schedule!=="function"){
+    $("statusAviso").textContent="Alarme Android indisponível: plugin nativo não foi carregado nesta instalação.";
+    return;
+  }
   const data=$("data").value;
   if(data!==hojeLocal()) { await plugin.cancel(); return; }
   const entrada=minutos($("entrada").value);
@@ -1080,7 +1083,9 @@ async function agendarAlarmeNativo(){
   if(resultado?.scheduled){
     $("statusAviso").textContent="Alarme Android agendado para "+alvo.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".";
   }else if(resultado?.permissionRequired){
-    $("statusAviso").textContent="Autorize alarmes e lembretes para o Minha Jornada nas configurações do Android.";
+    $("statusAviso").textContent="Permissão de alarmes exatos pendente. Autorize o Minha Jornada nas configurações do Android e volte ao aplicativo.";
+  }else{
+    $("statusAviso").textContent="O Android não confirmou o agendamento do alarme. Verifique a permissão de alarmes exatos.";
   }
 }
 
@@ -1114,7 +1119,7 @@ minutos(entrada)+jornada+intervalo-saldoAnterior-10
 // impedir que uma gravação antiga termine depois e sobrescreva a nova.
 const configuracao={
 platform:window.Capacitor?.getPlatform?.() || "web",
-appVersion:"1.2.3",
+appVersion:"1.2.5",
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
@@ -1381,8 +1386,9 @@ console.error("Erro ao ativar notificações:",erro);
 }
 
 async function iniciarFirebase(){
-try{
-appFirebase=initializeApp(firebaseConfig);
+ $("idDispositivo").textContent="Identificador deste aparelho: conectando ao Firebase...";
+ try{
+ appFirebase=initializeApp(firebaseConfig);
 auth=getAuth(appFirebase);
 db=getFirestore(appFirebase);
 
@@ -1459,10 +1465,12 @@ $("statusAviso").textContent=
 }
 
 }catch(erro){
-console.error("Falha na inicialização Firebase:",erro);
-
-$("statusAviso").textContent=
-"Firebase indisponível. Os cálculos e registros locais continuam disponíveis.";
+ console.error("Falha na inicialização Firebase:",erro);
+ const codigo=erro?.code || "sem-código";
+ const motivo=erro?.message || String(erro);
+ $("idDispositivo").textContent="Falha na identificação Firebase ("+codigo+"): "+motivo.slice(0,180);
+ $("statusAviso").textContent=
+ "Firebase indisponível ("+codigo+"). Os cálculos locais continuam disponíveis; notificações remotas não foram ativadas.";
 
 $("detalhePlano").textContent=
 "Não foi possível iniciar o plano de teste. Verifique a conexão com o Firebase.";
