@@ -10,7 +10,7 @@ async function main() {
     return;
   }
 
-  const rows = snapshot.docs.map(doc => {
+  const rows = await Promise.all(snapshot.docs.map(async doc => {
     const data = doc.data() || {};
     const records = data.records && typeof data.records === "object"
       ? data.records
@@ -19,8 +19,22 @@ async function main() {
       /^\d{4}-\d{2}-\d{2}$/.test(date)
     );
 
+    let authMetadata = null;
+    try {
+      const user = await admin.auth().getUser(doc.id);
+      authMetadata = {
+        creationTime: user.metadata.creationTime,
+        lastSignInTime: user.metadata.lastSignInTime,
+        providerIds: (user.providerData || []).map(item => item.providerId)
+      };
+    } catch (error) {
+      authMetadata = { lookupError: error.code || error.message };
+    }
+
     return {
       uid: doc.id,
+      documentCreatedAt: data.createdAt ?? null,
+      authMetadata,
       recordCount: dates.length,
       recordDates: dates.sort(),
       topLevelFields: Object.keys(data).sort(),
@@ -36,7 +50,7 @@ async function main() {
       platform: data.platform ?? data.devicePlatform ?? null,
       appVersion: data.appVersion ?? null
     };
-  });
+  }));
 
   console.log("DIAGNOSTICO_READ_ONLY");
   console.log(JSON.stringify({
