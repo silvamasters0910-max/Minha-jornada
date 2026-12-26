@@ -16,6 +16,20 @@ public class NativeAlarmPlugin extends Plugin {
     // horário do alarme (10 min antes da saída). O aviso fica 5 min antes
     // desse alarme, portanto 15 min antes da saída prevista.
     @PluginMethod
+    public void getStatus(PluginCall call) {
+        Context context = getContext();
+        JSObject result = new JSObject();
+        result.put("exactAlarmPermission", AlarmScheduler.canSchedule(context));
+        result.put("notificationsEnabled",
+            androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled());
+        android.content.SharedPreferences prefs =
+            context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
+        result.put("notificationAt", prefs.getLong(AlarmScheduler.KEY_NOTIFICATION, 0L));
+        result.put("alarmAt", prefs.getLong(AlarmScheduler.KEY_ALARM, 0L));
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void schedule(PluginCall call) {
         long alarmAt = call.getLong("at", 0L);
         long notificationAt = alarmAt - (5L * 60L * 1000L);
