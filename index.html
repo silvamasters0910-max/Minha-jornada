@@ -829,10 +829,7 @@ $("statusAviso").textContent=
 
 async function agendarAlarmeNativo(){
   const plugin=window.Capacitor?.Plugins?.NativeAlarm;
-  if(!plugin || typeof plugin.schedule!=="function"){
-    $("statusAviso").textContent="Alarme nativo disponível somente na versão Android instalada.";
-    return;
-  }
+  if(!plugin || typeof plugin.schedule!=="function") return;
   const data=$("data").value;
   if(data!==hojeLocal()) { await plugin.cancel(); return; }
   const entrada=minutos($("entrada").value);
