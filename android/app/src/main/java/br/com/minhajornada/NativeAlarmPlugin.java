@@ -4,6 +4,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -93,6 +99,49 @@ public class NativeAlarmPlugin extends Plugin {
             .edit().remove(AlarmScheduler.KEY_NOTIFICATION)
             .remove(AlarmScheduler.KEY_ALARM).apply();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void exportCsv(PluginCall call) {
+        String content = call.getString("content");
+        String filename = call.getString("filename", "minha-jornada.csv");
+        if (content == null || content.isEmpty()) {
+            call.reject("O conteúdo CSV está vazio.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            call.reject("A exportação direta para Downloads requer Android 10 ou superior.");
+            return;
+        }
+        android.content.ContentResolver resolver = getContext().getContentResolver();
+        Uri uri = null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+            values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IllegalStateException("O Android não criou o arquivo em Downloads.");
+            try (OutputStream output = resolver.openOutputStream(uri)) {
+                if (output == null) throw new IllegalStateException("Não foi possível gravar o arquivo CSV.");
+                output.write(content.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            ContentValues completed = new ContentValues();
+            completed.put(MediaStore.Downloads.IS_PENDING, 0);
+            resolver.update(uri, completed, null, null);
+            JSObject result = new JSObject();
+            result.put("uri", uri.toString());
+            result.put("filename", filename);
+            result.put("saved", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            if (uri != null) {
+                try { resolver.delete(uri, null, null); } catch (Exception ignored) { }
+            }
+            call.reject("Falha ao salvar CSV em Downloads: " + error.getMessage(), error);
+        }
     }
 
     @PluginMethod
