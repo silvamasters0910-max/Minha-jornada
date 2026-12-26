@@ -52,7 +52,8 @@ public class AlarmService extends Service {
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         if (power != null) {
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MinhaJornada:Alarm");
-            wakeLock.acquire(10 * 60 * 1000L);
+            // Mantém a CPU ativa enquanto o alarme estiver tocando; onDestroy libera o bloqueio.
+            wakeLock.acquire();
         }
 
         Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
