@@ -16,69 +16,59 @@ import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 
 public class AlarmService extends Service {
-    private static final String CHANNEL = "minha_jornada_alarm";
+    private static final String CHANNEL = "minha_jornada_alarm_v2";
     private Ringtone ringtone;
     private PowerManager.WakeLock wakeLock;
 
     @Override public void onCreate() {
         super.onCreate();
         createChannel();
-
         Intent stop = new Intent(this, AlarmStopReceiver.class);
-        PendingIntent stopPending = PendingIntent.getBroadcast(this, 7413, stop,
+        PendingIntent stopPending = PendingIntent.getBroadcast(this, 7417, stop,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent fullScreen = PendingIntent.getActivity(this, 7414, open,
+        PendingIntent fullScreen = PendingIntent.getActivity(this, 7418, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Minha Jornada")
-            .setContentText("Está na hora da saída prevista. Toque para parar o alarme.")
+            .setContentText("Faltam 10 minutos para sua saída prevista.")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setFullScreenIntent(fullScreen, true)
             .setOngoing(true)
-            .setAutoCancel(false)
-            .addAction(android.R.drawable.ic_media_pause, "Parar alarme", stopPending)
+            .addAction(android.R.drawable.ic_media_pause, "Parar", stopPending)
             .build();
-
-        // O serviço em primeiro plano mantém a reprodução ativa com a tela bloqueada.
         startForeground(7412, notification);
-
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         if (power != null) {
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MinhaJornada:Alarm");
-            // Mantém a CPU ativa enquanto o alarme estiver tocando; onDestroy libera o bloqueio.
-            wakeLock.acquire();
+            wakeLock.acquire(120000L);
         }
-
         Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
         ringtone = RingtoneManager.getRingtone(this, sound);
         if (ringtone != null) {
-            if (Build.VERSION.SDK_INT >= 21) {
-                ringtone.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build());
-            }
-            if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
+            ringtone.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(false);
             ringtone.play();
         }
     }
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Alarme da jornada",
-                NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Alarme independente da notificação de saída.");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) return;
+            NotificationChannel channel = new NotificationChannel(CHANNEL,
+                "Alarme 10 minutos antes", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Alarme sonoro para a saída prevista.");
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             channel.setSound(null, null);
-            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+            manager.createNotificationChannel(channel);
         }
     }
 
