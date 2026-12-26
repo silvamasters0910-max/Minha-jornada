@@ -57,106 +57,73 @@ function validarHora(hora) {
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 }
 
-function calcularAlerta(dispositivo) {
+function calcularAlertas(dispositivo) {
   const entrada = dispositivo.entry;
   const jornada = Number(dispositivo.jornadaMinutes);
   const intervalo = Number(dispositivo.intervalMinutes);
   const dataEntrada = dispositivo.entryDate;
   const saldoAnterior = Number(dispositivo.balanceBeforeMinutes ?? 0);
-
   if (!validarHora(entrada) || !validarData(dataEntrada)) return null;
-
-  if (!Number.isFinite(jornada) ||
-      !Number.isFinite(intervalo) ||
-      !Number.isFinite(saldoAnterior) ||
-      jornada <= 0 ||
-      intervalo < 0 ||
-      jornada > 1440 ||
-      intervalo > 1440) return null;
-
-  const [hora, minuto] = entrada.split(":").map(Number);
-
-  const totalAlvo =
-    hora * 60 + minuto + jornada + intervalo - saldoAnterior - 10;
-
-  const deslocamento = Math.floor(totalAlvo / 1440);
-  const dataAlvo = adicionarDias(dataEntrada, deslocamento);
-  const minutoAlvo = ((totalAlvo % 1440) + 1440) % 1440;
-  const minutoSaida = (minutoAlvo + 10) % 1440;
-  const horarioSaida =
-    String(Math.floor(minutoSaida / 60)).padStart(2, "0") + ":" +
-    String(minutoSaida % 60).padStart(2, "0");
-
-  return {
-    dataEntrada,
-    dataAlvo,
-    minutoAlvo,
-    horarioSaida,
-    chaveAlerta: `${dataEntrada}-${minutoAlvo}-${dataAlvo}`
-  };
+  if (!Number.isFinite(jornada) || !Number.isFinite(intervalo) ||
+      !Number.isFinite(saldoAnterior) || jornada <= 0 || intervalo < 0 ||
+      jornada > 1440 || intervalo > 1440) return null;
+  const partes = entrada.split(":").map(Number);
+  const totalSaidaPrevista = partes[0] * 60 + partes[1] + jornada + intervalo - saldoAnterior;
+  function criarAlerta(tipo, minutosAntes) {
+    const totalAlvo = totalSaidaPrevista - minutosAntes;
+    const deslocamento = Math.floor(totalAlvo / 1440);
+    const dataAlvo = adicionarDias(dataEntrada, deslocamento);
+    const minutoAlvo = ((totalAlvo % 1440) + 1440) % 1440;
+    const minutoSaida = ((totalSaidaPrevista % 1440) + 1440) % 1440;
+    const horarioSaida = String(Math.floor(minutoSaida / 60)).padStart(2, "0") + ":" +
+      String(minutoSaida % 60).padStart(2, "0");
+    return {tipo, dataEntrada, dataAlvo, minutoAlvo, horarioSaida,
+      chaveAlerta: dataEntrada + "-" + tipo + "-" + minutoAlvo + "-" + dataAlvo};
+  }
+  // Saldo positivo antecipa; saldo negativo posterga. Hora excedente não altera os avisos.
+  return [criarAlerta("notification", 15), criarAlerta("alarm", 10)];
 }
 
-async function reservarEnvio(ref, chaveAlerta) {
+async function reservarEnvio(ref, chaveAlerta, tipo) {
+  const campoReserva = tipo === "alarm" ? "alarmClaim" : "notificationClaim";
+  const campoUltimo = tipo === "alarm" ? "lastAlarmKey" : "lastNotificationKey";
   return db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-
     if (!atual.exists) return false;
-
     const dados = atual.data();
-
-    if (dados.enabled !== true || !dados.token) return false;
-    if (dados.lastAlertKey === chaveAlerta) return false;
-
-    const reserva = dados.alertClaim;
+    if (dados.enabled !== true || !dados.token || dados[campoUltimo] === chaveAlerta) return false;
+    const reserva = dados[campoReserva];
     const agora = Date.now();
-
-    if (
-      reserva?.key === chaveAlerta &&
-      Number(reserva.claimedAt) > 0 &&
-      agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS
-    ) {
-      return false;
-    }
-
-    transaction.set(ref, {
-      alertClaim: {
-        key: chaveAlerta,
-        claimedAt: agora
-      }
-    }, {merge: true});
-
+    if (reserva?.key === chaveAlerta && Number(reserva.claimedAt) > 0 &&
+        agora - Number(reserva.claimedAt) < TEMPO_BLOQUEIO_MS) return false;
+    transaction.set(ref, {[campoReserva]: {key: chaveAlerta, claimedAt: agora}}, {merge: true});
     return true;
   });
 }
 
-async function confirmarEnvio(ref, chaveAlerta, dataAlvo) {
+async function confirmarEnvio(ref, chaveAlerta, dataAlvo, tipo) {
+  const campoReserva = tipo === "alarm" ? "alarmClaim" : "notificationClaim";
+  const campoUltimo = tipo === "alarm" ? "lastAlarmKey" : "lastNotificationKey";
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-
     if (!atual.exists) return;
-
     const dados = atual.data();
-
-    if (dados.alertClaim?.key !== chaveAlerta) return;
-
+    if (dados[campoReserva]?.key !== chaveAlerta) return;
     transaction.set(ref, {
-      lastAlertKey: chaveAlerta,
-      lastAlertDate: dataAlvo,
-      alertClaim: admin.firestore.FieldValue.delete(),
-      lastAlertSentAt: Date.now()
+      [campoUltimo]: chaveAlerta,
+      [tipo === "alarm" ? "lastAlarmDate" : "lastNotificationDate"]: dataAlvo,
+      [campoReserva]: admin.firestore.FieldValue.delete(),
+      [tipo === "alarm" ? "lastAlarmSentAt" : "lastNotificationSentAt"]: Date.now()
     }, {merge: true});
   });
 }
 
-async function liberarReserva(ref, chaveAlerta) {
+async function liberarReserva(ref, chaveAlerta, tipo) {
+  const campoReserva = tipo === "alarm" ? "alarmClaim" : "notificationClaim";
   await db.runTransaction(async transaction => {
     const atual = await transaction.get(ref);
-
-    if (!atual.exists || atual.data().alertClaim?.key !== chaveAlerta) return;
-
-    transaction.set(ref, {
-      alertClaim: admin.firestore.FieldValue.delete()
-    }, {merge: true});
+    if (!atual.exists || atual.data()[campoReserva]?.key !== chaveAlerta) return;
+    transaction.set(ref, {[campoReserva]: admin.firestore.FieldValue.delete()}, {merge: true});
   });
 }
 
@@ -181,7 +148,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
   const ref = documento.ref;
   const chaveAlerta = alerta.chaveAlerta;
 
-  const autorizado = await reservarEnvio(ref, chaveAlerta);
+  const autorizado = await reservarEnvio(ref, chaveAlerta, alerta.tipo);
 
   if (!autorizado) {
     console.log(`Envio não autorizado ou já realizado: ${documento.id}`);
@@ -189,9 +156,12 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
   }
 
   try {
-    const titulo = "Minha Jornada";
-    const corpo = `Faltam 10 minutos para a saída ajustada às ${alerta.horarioSaida}.`;
-    const tag = `jornada-${alerta.dataEntrada}`;
+    const ehAlarme = alerta.tipo === "alarm";
+    const titulo = ehAlarme ? "ALARME — Minha Jornada" : "Minha Jornada";
+    const corpo = ehAlarme
+      ? `Faltam 10 minutos para a saída prevista às ${alerta.horarioSaida}.`
+      : `Faltam 15 minutos para a saída prevista às ${alerta.horarioSaida}.`;
+    const tag = `jornada-${alerta.tipo}-${alerta.dataEntrada}`;
     const linkApp = "https://minha-jornada-7beb1.web.app/";
 
     await messaging.send({
@@ -202,6 +172,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
         title: titulo,
         body: corpo,
         tag,
+        eventType: alerta.tipo,
         url: linkApp
       },
       android: {priority: "high"},
@@ -213,7 +184,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       }
     });
 
-    await confirmarEnvio(ref, chaveAlerta, alerta.dataAlvo);
+    await confirmarEnvio(ref, chaveAlerta, alerta.dataAlvo, alerta.tipo);
 
     console.log(`Notificação aceita pelo Firebase para ${documento.id}.`);
 
@@ -229,7 +200,7 @@ async function enviarNotificacao(documento, dispositivo, alerta) {
       await desativarTokenInvalido(ref);
       console.log(`Token inválido desativado: ${documento.id}`);
     } else {
-      await liberarReserva(ref, chaveAlerta);
+      await liberarReserva(ref, chaveAlerta, alerta.tipo);
     }
 
     return false;
@@ -273,25 +244,21 @@ async function executar() {
       continue;
     }
 
-    const alerta = calcularAlerta(dispositivo);
-
-    if (!alerta) {
+    const alertas = calcularAlertas(dispositivo);
+    if (!alertas) {
       console.log(`Configuração inválida ou entryDate ausente: ${documento.id}`);
       configuracoesInvalidas++;
       continue;
     }
+    for (const alerta of alertas) {
+      if (agora.data !== alerta.dataAlvo) continue;
+      const diferenca = agora.minutos - alerta.minutoAlvo;
+      if (diferenca < 0 || diferenca > JANELA_ENVIO_MINUTOS) continue;
+      alertasEncontrados++;
+      const enviado = await enviarNotificacao(documento, dispositivo, alerta);
+      if (enviado) notificacoesEnviadas++;
+    }
 
-    if (agora.data !== alerta.dataAlvo) continue;
-
-    const diferenca = agora.minutos - alerta.minutoAlvo;
-
-    if (diferenca < 0 || diferenca > JANELA_ENVIO_MINUTOS) continue;
-
-    alertasEncontrados++;
-
-    const enviado = await enviarNotificacao(documento, dispositivo, alerta);
-
-    if (enviado) notificacoesEnviadas++;
   }
 
   console.log("Verificação concluída.");
