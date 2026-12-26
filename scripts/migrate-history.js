@@ -39,6 +39,7 @@ async function main() {
   const sourceRef = db.collection("devices").doc(sourceUid);
   const targetRef = db.collection("devices").doc(targetUid);
   let expectedRecords = {};
+  let sourceSnapshotRecords = {};
   let sourceValidCount = 0;
   let copied = 0;
   let keptTarget = 0;
@@ -53,6 +54,7 @@ async function main() {
     const source = sourceSnap.data() || {};
     const target = targetSnap.exists ? targetSnap.data() || {} : {};
     const sourceRecords = validRecord(source.records) ? source.records : {};
+    sourceSnapshotRecords = sourceRecords;
     const targetRecords = validRecord(target.records) ? target.records : {};
 
     expectedRecords = { ...targetRecords };
@@ -116,8 +118,9 @@ async function main() {
     .filter(([date, record]) => validDate(date) && validRecord(record));
 
   const mismatches = [];
-  for (const [date] of validSourceEntries) {
-    if (!Object.prototype.hasOwnProperty.call(migrated, date) ||
+  for (const [date, sourceRecord] of validSourceEntries) {
+    if (!isDeepStrictEqual(sourceRecord, sourceSnapshotRecords[date]) ||
+        !Object.prototype.hasOwnProperty.call(migrated, date) ||
         !isDeepStrictEqual(migrated[date], expectedRecords[date])) {
       mismatches.push(date);
     }
