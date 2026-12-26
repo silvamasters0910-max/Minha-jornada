@@ -37,12 +37,16 @@ public final class AlarmScheduler {
     }
 
     public static boolean scheduleBoth(Context context, long notificationAt, long alarmAt) {
-        if (notificationAt <= System.currentTimeMillis() ||
-            alarmAt <= notificationAt || !canSchedule(context)) return false;
+        if (alarmAt <= System.currentTimeMillis() ||
+            (notificationAt > 0L && alarmAt <= notificationAt) || !canSchedule(context)) return false;
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return false;
-        manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, notificationAt,
-            eventIntent(context, "NOTIFICATION", REQUEST_NOTIFICATION));
+        if (notificationAt > System.currentTimeMillis()) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, notificationAt,
+                eventIntent(context, "NOTIFICATION", REQUEST_NOTIFICATION));
+        } else {
+            manager.cancel(eventIntent(context, "NOTIFICATION", REQUEST_NOTIFICATION));
+        }
         manager.setAlarmClock(new AlarmManager.AlarmClockInfo(alarmAt, showIntent(context)),
             eventIntent(context, "ALARM", REQUEST_ALARM));
         return true;
@@ -61,8 +65,8 @@ public final class AlarmScheduler {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long notificationAt = prefs.getLong(KEY_NOTIFICATION, 0L);
         long alarmAt = prefs.getLong(KEY_ALARM, 0L);
-        if (notificationAt > System.currentTimeMillis() &&
-            alarmAt > notificationAt && canSchedule(context)) {
+        if (alarmAt > System.currentTimeMillis() &&
+            (notificationAt <= 0L || alarmAt > notificationAt) && canSchedule(context)) {
             try { scheduleBoth(context, notificationAt, alarmAt); }
             catch (SecurityException ignored) { }
         }
