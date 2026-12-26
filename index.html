@@ -262,6 +262,7 @@ let filaSincronizacaoPush = Promise.resolve();
 let contextoAudio = null;
 let intervaloAlarme = null;
 let timeoutAlarme = null;
+let timeoutsAlarme = [];
 let alarmeAtivo = false;
 
 function hojeLocal(){
@@ -724,14 +725,16 @@ alarmeAtivo=true;
 
 // Toque único em três pulsos curtos: não fica repetindo por minutos.
 emitirPulso();
-timeoutAlarme=setTimeout(emitirPulso,500);
-setTimeout(emitirPulso,1000);
-setTimeout(()=>{
-  alarmeAtivo=false;
-  if(contextoAudio && contextoAudio.state==="running"){
-    contextoAudio.suspend().catch(console.error);
-  }
-},1700);
+timeoutsAlarme=[
+  setTimeout(emitirPulso,500),
+  setTimeout(emitirPulso,1000),
+  setTimeout(()=>{
+    alarmeAtivo=false;
+    if(contextoAudio && contextoAudio.state==="running"){
+      contextoAudio.suspend().catch(console.error);
+    }
+  },1700)
+];
 
 $("statusAviso").textContent=
 "Alarme sonoro acionado. Toque único concluído.";
@@ -755,6 +758,8 @@ if(timeoutAlarme){
 clearTimeout(timeoutAlarme);
 timeoutAlarme=null;
 }
+timeoutsAlarme.forEach(clearTimeout);
+timeoutsAlarme=[];
 
 alarmeAtivo=false;
 
