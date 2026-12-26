@@ -1,7 +1,8 @@
 {
   "appId": "br.com.minhajornada",
   "appName": "Minha Jornada",
-  "webDir": ".",
-  "bundledWebRuntime": false,
-  "android": { "allowMixedContent": false }
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
 }
