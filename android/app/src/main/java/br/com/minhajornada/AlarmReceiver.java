@@ -7,9 +7,12 @@ import androidx.core.content.ContextCompat;
 
 public class AlarmReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        if ("FIRE_ALARM".equals(intent.getAction())) {
-            Intent service = new Intent(context, AlarmService.class);
-            ContextCompat.startForegroundService(context, service);
+        String event = intent.getStringExtra("event");
+        if ("NOTIFICATION".equals(event)) {
+            JourneyNotification.showReminder(context);
+        } else if ("ALARM".equals(event)) {
+            ContextCompat.startForegroundService(context,
+                new Intent(context, AlarmService.class));
         }
     }
 }
