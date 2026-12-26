@@ -12,10 +12,18 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "NativeAlarm")
 public class NativeAlarmPlugin extends Plugin {
+    // Compatibilidade com a versão web já publicada: ela envia "at" como
+    // horário do alarme (10 min antes da saída). O aviso fica 5 min antes
+    // desse alarme, portanto 15 min antes da saída prevista.
     @PluginMethod
-    public void scheduleBoth(PluginCall call) {
-        long notificationAt = call.getLong("notificationAt", 0L);
-        long alarmAt = call.getLong("alarmAt", 0L);
+    public void schedule(PluginCall call) {
+        long alarmAt = call.getLong("at", 0L);
+        long notificationAt = alarmAt - (5L * 60L * 1000L);
+        if (notificationAt <= System.currentTimeMillis()) notificationAt = 0L;
+        scheduleEvents(call, notificationAt, alarmAt);
+    }
+
+    private void scheduleEvents(PluginCall call, long notificationAt, long alarmAt) {
         if (alarmAt <= System.currentTimeMillis() ||
             (notificationAt > 0L && alarmAt <= notificationAt)) {
             call.reject("Horários inválidos ou já ultrapassados.");
@@ -25,7 +33,6 @@ public class NativeAlarmPlugin extends Plugin {
         context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE)
             .edit().putLong(AlarmScheduler.KEY_NOTIFICATION, notificationAt)
             .putLong(AlarmScheduler.KEY_ALARM, alarmAt).apply();
-
         if (!AlarmScheduler.canSchedule(context)) {
             JSObject result = new JSObject();
             result.put("permissionRequired", true);
@@ -47,9 +54,25 @@ public class NativeAlarmPlugin extends Plugin {
             call.reject("O Android não autorizou os alarmes exatos.", error);
         }
     }
+    @PluginMethod
+    public void scheduleBoth(PluginCall call) {
+        scheduleEvents(call, call.getLong("notificationAt", 0L),
+            call.getLong("alarmAt", 0L));
+    }
 
     @PluginMethod
     public void cancelBoth(PluginCall call) {
+        Context context = getContext();
+        AlarmScheduler.cancelBoth(context);
+        context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE)
+            .edit().remove(AlarmScheduler.KEY_NOTIFICATION)
+            .remove(AlarmScheduler.KEY_ALARM).apply();
+        call.resolve();
+    }
+
+    // Alias para o método cancel() chamado pela versão web atual.
+    @PluginMethod
+    public void cancel(PluginCall call) {
         Context context = getContext();
         AlarmScheduler.cancelBoth(context);
         context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE)
