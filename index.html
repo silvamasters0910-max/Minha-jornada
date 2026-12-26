@@ -84,7 +84,9 @@ body{padding:10px}
 <p>Saída prevista com adicional máximo</p>
 <div class="big" id="saidaMaxima">18:33</div>
 
-<p>Alerta de 10 minutos antes da saída ajustada</p>
+<p>Notificação: 15 minutos antes da saída prevista</p>
+<div class="big" id="horarioNotificacao">16:42</div>
+<p>Alarme: 10 minutos antes da saída prevista</p>
 <div class="big" id="horarioAlerta">16:47</div>
 </div>
 
@@ -395,11 +397,13 @@ Débito negativo prorroga a saída.
 
 const normal=entrada+jornada+intervalo-saldoAnterior;
 const maxima=normal+extra;
+const notificacao=normal-15;
 const alerta=normal-10;
 
 $("saldoAcumulado").textContent=duracaoAssinada(saldoAnterior);
 $("saidaNormal").textContent=horario(normal);
 $("saidaMaxima").textContent=horario(maxima);
+$("horarioNotificacao").textContent=horario(notificacao);
 $("horarioAlerta").textContent=horario(alerta);
 
 verificarAlerta();
@@ -813,24 +817,12 @@ const chave=`${data}-${alvo.getTime()}`;
 if(diferenca>=0 && diferenca<60000 && ultimoAviso!==chave){
 ultimoAviso=chave;
 
-if("Notification" in window && Notification.permission==="granted"){
-exibirNotificacao(
-"Minha Jornada",
-`Faltam 10 minutos para a saída ajustada às ${horario(
-minutos($("entrada").value)+
-minutos($("jornada").value)+
-minutos($("intervalo").value)-saldoAnterior
-)}.`,
-`jornada-${data}`
-).catch(erro=>{
-console.error("Falha ao exibir a notificação local:",erro);
-});
-}
-
+// Em primeiro plano, o alarme sonoro local dispara aos 10 minutos.
+// Em segundo plano, o push de alarme é exibido pelo Service Worker.
 iniciarAlarme();
 
 $("statusAviso").textContent=
-"Aviso de saída ajustada emitido.";
+"Alarme de 10 minutos acionado para a saída prevista.";
 }
 }
 
@@ -849,6 +841,9 @@ const saldoAnterior=obterSaldoAnterior(dataEntrada);
 const saidaAjustada=horario(
 minutos(entrada)+jornada+intervalo-saldoAnterior
 );
+const horarioNotificacao=horario(
+minutos(entrada)+jornada+intervalo-saldoAnterior-15
+);
 const horarioAlerta=horario(
 minutos(entrada)+jornada+intervalo-saldoAnterior-10
 );
@@ -862,6 +857,8 @@ intervalMinutes:intervalo,
 entryDate:dataEntrada,
 balanceBeforeMinutes:saldoAnterior,
 adjustedExit:saidaAjustada,
+notificationTime:horarioNotificacao,
+alarmTime:horarioAlerta,
 alertTime:horarioAlerta,
 enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
@@ -1157,7 +1154,9 @@ payload.data?.tag || `jornada-${hojeLocal()}`
 console.error("Falha ao exibir a notificação FCM:",erro);
 }
 
+if(payload.data?.eventType==="alarm"){
 iniciarAlarme();
+}
 });
 }
 
