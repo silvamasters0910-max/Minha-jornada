@@ -484,6 +484,7 @@ pararAlarme("Saída registrada. Alarme sonoro interrompido.");
 mostrarRegistro();
 atualizarResumo();
 calcular();
+agendarAlarmeNativo().catch(erro=>console.error("Falha ao agendar alarme Android:",erro));
 
 // Se um registro antigo for corrigido, o saldo acumulado muda.
 // Sincroniza novamente o saldo usado pelo servidor de notificações.
