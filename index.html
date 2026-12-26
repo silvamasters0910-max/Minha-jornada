@@ -122,7 +122,7 @@ o horário digitado pelo horário atual.
 <label for="saidaReal">Horário real de saída</label>
 <input type="time" id="saidaReal">
 
-<button class="primary" id="registrar">
+<button type="button" class="primary" id="registrar" onclick="registrarSaida()">
 Registrar minha saída
 </button>
 
@@ -1558,7 +1558,6 @@ atualizarResumo();
 agendarAlarmeNativo().catch(erro=>console.error("Falha ao reagendar alarme Android:",erro));
 });
 
-$("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
 $("pararSom").addEventListener("click",()=>{
 pararAlarme();
