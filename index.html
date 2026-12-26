@@ -959,6 +959,7 @@ $("intervalo").value=horario(Number(dados.intervalMinutes));
 // essa configuração como referência única para o envio do servidor.
 calcular();
 await salvarConfiguracaoPush();
+await agendarAlarmeNativo();
 
 $("statusAviso").textContent=
 "Notificações ativadas. Token do aparelho atualizado e configuração sincronizada.";
@@ -1105,6 +1106,7 @@ throw new Error("Não foi possível obter o token de notificação.");
 }
 
 await salvarConfiguracaoPush();
+await agendarAlarmeNativo();
 
 avisoAtivo=true;
 
