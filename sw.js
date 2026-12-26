@@ -99,7 +99,7 @@ messaging.onBackgroundMessage(payload => {
     icon: "./icons/icon-192.png",
     badge: "./icons/icon-192.png",
     tag: dados.tag || "minha-jornada-aviso",
-    renotify: false,
+    renotify: dados.eventType === "alarm",
     data: {
       url: dados.url || "./"
     }
