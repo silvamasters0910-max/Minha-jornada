@@ -216,7 +216,7 @@ Recomenda-se exportar o CSV periodicamente.
   "use strict";
   const byId = id => document.getElementById(id);
   const min = value => {
-    if (!/^\\d{2}:\\d{2}$/.test(value || "")) return 0;
+    if (!/^\d{2}:\d{2}$/.test(value || "")) return 0;
     const [h,m] = value.split(":").map(Number);
     return h <= 23 && m <= 59 ? h*60+m : 0;
   };
@@ -239,7 +239,7 @@ Recomenda-se exportar o CSV periodicamente.
     try {
       const records = JSON.parse(localStorage.getItem("minhaJornada_registros_v1") || "{}");
       for (const record of Object.values(records || {})) {
-        if (!record || typeof record !== "object" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(record.data || "") || record.data >= date) continue;
+        if (!record || typeof record !== "object" || !/^\d{4}-\d{2}-\d{2}$/.test(record.data || "") || record.data >= date) continue;
         const worked = Number(record.trabalhadas), daily = Number(record.jornada);
         if (Number.isFinite(worked) && Number.isFinite(daily)) balance += worked-daily;
       }
