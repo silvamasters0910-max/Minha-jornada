@@ -1,6 +1,12 @@
 name: Notificações Minha Jornada
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "send-notifications.js"
+      - ".github/workflows/notifications.yml"
+      - "package.json"
   schedule:
     # Verificação automática a cada 5 minutos (horário UTC).
     - cron: "*/5 * * * *"
