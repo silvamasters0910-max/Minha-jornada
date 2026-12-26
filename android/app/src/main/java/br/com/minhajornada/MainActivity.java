@@ -1,7 +1,6 @@
 package br.com.minhajornada;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -9,8 +8,7 @@ import androidx.core.app.ActivityCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
+    @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeAlarmPlugin.class);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -20,17 +18,8 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
-        // Ao voltar da tela "Alarmes e lembretes", restaura o alarme
-        // que ficou salvo antes de o Android solicitar a autorização.
-        long at = getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE)
-            .getLong("at", 0L);
-        if (at > System.currentTimeMillis() && AlarmScheduler.canSchedule(this)) {
-            try {
-                AlarmScheduler.schedule(this, at);
-            } catch (SecurityException ignored) { }
-        }
+        AlarmScheduler.restore(this);
     }
 }
