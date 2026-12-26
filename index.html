@@ -1353,7 +1353,7 @@ const arquivo=new Blob(["\uFEFF"+csv],{
 type:"text/csv;charset=utf-8;"
 });
 
-const conteudo="\\uFEFF"+csv;
+const conteudo="\uFEFF"+csv;
 const plugin=window.Capacitor?.Plugins?.NativeAlarm;
 try{
   if(plugin && typeof plugin.exportCsv==="function"){
