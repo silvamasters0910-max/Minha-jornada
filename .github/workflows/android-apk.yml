@@ -8,6 +8,9 @@ on:
       - "package.json"
       - "package-lock.json"
       - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "icons/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 permissions:
