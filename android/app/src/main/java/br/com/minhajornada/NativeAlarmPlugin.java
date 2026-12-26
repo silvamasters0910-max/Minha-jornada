@@ -40,6 +40,7 @@ public class NativeAlarmPlugin extends Plugin {
             getContext().startActivity(settings);
             return;
         }
+        getContext().getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE).edit().putLong("at", at).apply();
         manager.setAlarmClock(new AlarmManager.AlarmClockInfo(at, alarmIntent("SHOW_ALARM")),
             alarmIntent("FIRE_ALARM"));
         JSObject result = new JSObject();
@@ -52,6 +53,7 @@ public class NativeAlarmPlugin extends Plugin {
     public void stop(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         manager.cancel(alarmIntent("FIRE_ALARM"));
+        getContext().getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE).edit().remove("at").apply();
         getContext().stopService(new Intent(getContext(), AlarmService.class));
         call.resolve();
     }
@@ -60,6 +62,7 @@ public class NativeAlarmPlugin extends Plugin {
     public void cancel(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         manager.cancel(alarmIntent("FIRE_ALARM"));
+        getContext().getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE).edit().remove("at").apply();
         call.resolve();
     }
 }
