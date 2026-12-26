@@ -1,4 +1,5 @@
 name: Build Minha Jornada Android APK
+# Release validation: build must include the latest tested web fixes.
 on:
   push:
     branches: [main]
