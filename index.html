@@ -484,7 +484,7 @@ $("statusAviso").textContent="Histórico preservado neste aparelho, mas a sincro
 },350);
 }
 
-async function iniciarSincronizacaoHistorico(){
+async async function iniciarSincronizacaoHistorico(){
 if(!db || !usuario || sincronizacaoHistoricoInicializada)return;
 sincronizacaoHistoricoInicializada=true;
 const referencia=doc(db,"devices",usuario.uid);
