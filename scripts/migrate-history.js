@@ -40,7 +40,7 @@ async function main() {
     let keptTarget = 0;
 
     for (const [date, sourceRecord] of Object.entries(sourceRecords)) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           !sourceRecord || typeof sourceRecord !== "object" ||
           Array.isArray(sourceRecord)) continue;
 
