@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/diagnose-devices.yml"
+      - "scripts/diagnose-devices.js"
   workflow_dispatch:
 
 permissions:
