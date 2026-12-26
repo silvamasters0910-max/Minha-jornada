@@ -1221,6 +1221,12 @@ $("extra").addEventListener("input",calcular);
 $(id).addEventListener("change",()=>{
 calcular();
 
+// Atualiza o agendamento nativo no próprio Android sempre que
+// entrada, jornada ou intervalo forem alterados.
+agendarAlarmeNativo().catch(erro=>{
+console.error("Falha ao atualizar o alarme Android:",erro);
+});
+
 salvarConfiguracaoPush().catch(erro=>{
 console.error("Erro ao salvar configuração push:",erro);
 
