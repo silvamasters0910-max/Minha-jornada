@@ -108,6 +108,7 @@ Parar alarme sonoro
 <div class="status" id="statusAviso">
 Notificações ainda não ativadas.
 </div>
+<div class="status" id="statusAndroid">Verificando permissões e agendamento Android...</div>
 <p class="small" id="idDispositivo">Identificador do dispositivo: aguardando Firebase.</p>
 </section>
 
@@ -1065,27 +1066,37 @@ if(agora>=alvoAlarme.getTime() &&
 }
 
 async function agendarAlarmeNativo(){
+  const status=$("statusAndroid");
   const plugin=window.Capacitor?.Plugins?.NativeAlarm;
   if(!plugin || typeof plugin.schedule!=="function"){
-    $("statusAviso").textContent="Alarme Android indisponível: plugin nativo não foi carregado nesta instalação.";
+    status.textContent="Alarme Android indisponível: o plugin nativo não foi carregado. Esta instalação não pode confirmar alarmes.";
     return;
   }
-  const data=$("data").value;
-  if(data!==hojeLocal()) { await plugin.cancel(); return; }
-  const entrada=minutos($("entrada").value);
-  const jornada=minutos($("jornada").value);
-  const intervalo=minutos($("intervalo").value);
-  const saldo=obterSaldoAnterior(data);
-  const alvo=new Date(data+"T00:00:00");
-  alvo.setMinutes(entrada+jornada+intervalo-saldo-10);
-  if(alvo.getTime()<=Date.now()){ await plugin.cancel(); return; }
-  const resultado=await plugin.schedule({at:alvo.getTime()});
-  if(resultado?.scheduled){
-    $("statusAviso").textContent="Alarme Android agendado para "+alvo.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".";
-  }else if(resultado?.permissionRequired){
-    $("statusAviso").textContent="Permissão de alarmes exatos pendente. Autorize o Minha Jornada nas configurações do Android e volte ao aplicativo.";
-  }else{
-    $("statusAviso").textContent="O Android não confirmou o agendamento do alarme. Verifique a permissão de alarmes exatos.";
+  try{
+    const permissao=typeof plugin.getStatus==="function" ? await plugin.getStatus() : null;
+    if(permissao && permissao.exactAlarmPermission===false){
+      status.textContent="Permissão de alarmes exatos pendente. Autorize o Minha Jornada nas configurações do Android.";
+    }else if(permissao && permissao.notificationsEnabled===false){
+      status.textContent="Permissão de notificações Android desativada. O aviso de 15 minutos ficará bloqueado até autorizar; o alarme sonoro será verificado separadamente.";
+    }
+    const data=$("data").value;
+    if(data!==hojeLocal()) { await plugin.cancel(); status.textContent="Alarmes cancelados: a data selecionada não é hoje."; return; }
+    const entrada=minutos($("entrada").value), jornada=minutos($("jornada").value);
+    const intervalo=minutos($("intervalo").value), saldo=obterSaldoAnterior(data);
+    const alvo=new Date(data+"T00:00:00");
+    alvo.setMinutes(entrada+jornada+intervalo-saldo-10);
+    if(alvo.getTime()<=Date.now()){ await plugin.cancel(); status.textContent="Sem alarme agendado: o horário previsto de 10 minutos antes já passou."; return; }
+    const resultado=await plugin.schedule({at:alvo.getTime()});
+    if(resultado?.scheduled){
+      status.textContent="Alarme Android confirmado pelo sistema para "+alvo.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".";
+    }else if(resultado?.permissionRequired){
+      status.textContent="Permissão de alarmes exatos pendente. Autorize o Minha Jornada nas configurações do Android e retorne ao aplicativo.";
+    }else{
+      status.textContent="O Android não confirmou o agendamento do alarme. Resultado: "+JSON.stringify(resultado);
+    }
+  }catch(erro){
+    status.textContent="Falha no agendamento Android: "+(erro?.message||String(erro));
+    console.error("Falha ao agendar o alarme Android:",erro);
   }
 }
 
@@ -1131,7 +1142,6 @@ alarmTime:horarioAlerta,
 alertTime:horarioAlerta,
 extraMinutes:minutosAdicional,
 additionalExit:saidaComAdicional,
-enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
 updatedAt:new Date().toISOString()
 };
@@ -1141,9 +1151,8 @@ const operacao=filaSincronizacaoPush.catch(()=>{}).then(async()=>{
 const existente=await getDoc(referencia);
 const dadosExistentes=existente.exists()?existente.data():{};
 const tokenAtual=tokenPush || dadosExistentes.token || null;
-const dadosParaGravar=tokenAtual
-?{...configuracao,token:tokenAtual}
-:configuracao;
+const dadosParaGravar={...configuracao,enabled:Boolean(tokenAtual)};
+if(tokenAtual)dadosParaGravar.token=tokenAtual;
 // A configuração da jornada deve ser gravada mesmo sem token FCM.
 // O token é necessário para push, não para persistir os horários.
 await setDoc(referencia,dadosParaGravar,{merge:true});
@@ -1167,6 +1176,8 @@ function agendarSalvamentoConfiguracaoPush(){
 }
 
 async function sincronizarConfiguracaoPush(){
+// O alarme local Android não depende do Firebase nem da permissão FCM.
+await agendarAlarmeNativo();
 if(!usuario || !db)return;
 
 const referencia=doc(db,"devices",usuario.uid);
