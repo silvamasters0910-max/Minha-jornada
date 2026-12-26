@@ -36,6 +36,10 @@ jobs:
           cp sw.js www/sw.js
           if [ -d icons ]; then cp -R icons www/icons; fi
           npx cap sync android
+      - name: Verify Android and web app versions match
+        run: |
+          grep -q 'appVersion:"1.2.7"' www/index.html
+          grep -q "versionName '1.2.7'" android/app/build.gradle
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
