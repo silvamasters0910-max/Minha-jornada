@@ -1380,49 +1380,50 @@ try{
 
 async function ativarAviso(){
 try{
-if(!("Notification" in window)){
-throw new Error("Este navegador não oferece suporte a notificações.");
-}
+  const plugin=window.Capacitor?.Plugins?.NativeAlarm;
 
-if(!VAPID_KEY || VAPID_KEY.includes("INSERIR_CHAVE")){
-throw new Error("A chave pública VAPID não está configurada.");
-}
+  // No APK Android, notificações e alarme são agendados pelo Android.
+  // Firebase Messaging/Service Worker não são pré-requisitos para alertas locais.
+  if(plugin && typeof plugin.schedule==="function"){
+    const permissao=typeof plugin.getStatus==="function" ? await plugin.getStatus() : null;
+    if(permissao && permissao.notificationsEnabled===false){
+      $("statusAviso").textContent="Notificações bloqueadas. Abrindo as configurações do Android para autorizar Minha Jornada.";
+      if(typeof plugin.openNotificationSettings==="function"){
+        await plugin.openNotificationSettings();
+      }
+      return;
+    }
+    await agendarAlarmeNativo();
+    const status=$("statusAndroid").textContent||"";
+    if(status.includes("CONFIRMADO")){
+      avisoAtivo=true;
+      $("statusAviso").textContent="Aviso de 15 minutos e alarme de 10 minutos enviados ao agendador do Android.";
+    }else{
+      $("statusAviso").textContent="O Android ainda não confirmou os alertas. Consulte o diagnóstico abaixo e autorize as permissões solicitadas.";
+    }
+    return;
+  }
 
-if(!usuario || !messaging || !registroSW){
-throw new Error("Firebase ainda não está disponível. Recarregue o aplicativo e tente novamente.");
-}
-
-await prepararAudio();
-
-const permissao=await Notification.requestPermission();
-
-if(permissao!=="granted"){
-throw new Error("Permissão de notificações não concedida.");
-}
-
-tokenPush=await getToken(messaging,{
-vapidKey:VAPID_KEY,
-serviceWorkerRegistration:registroSW
-});
-
-if(!tokenPush){
-throw new Error("Não foi possível obter o token de notificação.");
-}
-
-await salvarConfiguracaoPush();
-await agendarAlarmeNativo();
-
-avisoAtivo=true;
-
-$("statusAviso").textContent=
-"Notificações ativadas. Dispositivo registrado no Firebase. Áudio liberado.";
-
+  // PWA/navegador: mantém o fluxo Firebase Cloud Messaging existente.
+  if(!("Notification" in window)){
+    throw new Error("Este navegador não oferece suporte a notificações.");
+  }
+  if(!usuario || !messaging || !registroSW){
+    throw new Error("Firebase Messaging ainda não está pronto neste navegador.");
+  }
+  await prepararAudio();
+  const permissao=await Notification.requestPermission();
+  if(permissao!=="granted") throw new Error("Permissão de notificações não concedida.");
+  tokenPush=await getToken(messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:registroSW});
+  if(!tokenPush) throw new Error("Não foi possível obter o token de notificação.");
+  await salvarConfiguracaoPush();
+  avisoAtivo=true;
+  $("statusAviso").textContent="Notificações do navegador ativadas e dispositivo registrado no Firebase.";
 }catch(erro){
-$("statusAviso").textContent=erro.message;
-console.error("Erro ao ativar notificações:",erro);
+  $("statusAviso").textContent=erro.message||String(erro);
+  console.error("Erro ao ativar notificações:",erro);
 }
 }
-
 async function iniciarFirebase(){
  $("idDispositivo").textContent="Identificador deste aparelho: conectando ao Firebase...";
  try{
