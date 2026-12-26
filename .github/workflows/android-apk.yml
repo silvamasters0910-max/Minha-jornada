@@ -28,6 +28,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Validate inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b([^>]*)>(.*?)</script>', html, re.I | re.S)
+          if not scripts:
+              raise SystemExit("Nenhum script encontrado em index.html")
+          for i, (attrs, body) in enumerate(scripts):
+              suffix = ".mjs" if re.search(r'type=["\\']module["\\']', attrs, re.I) else ".js"
+              pathlib.Path(f"/tmp/minha-jornada-inline-{i}{suffix}").write_text(body, encoding="utf-8")
+          PY
+          for file in /tmp/minha-jornada-inline-*; do node --check "$file"; done
       - name: Install dependencies and sync Capacitor
         run: |
           npm install --no-audit --no-fund
