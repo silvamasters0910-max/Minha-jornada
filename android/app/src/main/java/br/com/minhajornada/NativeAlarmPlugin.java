@@ -102,6 +102,19 @@ public class NativeAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Não foi possível abrir as configurações de notificações.", error);
+        }
+    }
+
+    @PluginMethod
     public void exportCsv(PluginCall call) {
         String content = call.getString("content");
         String filename = call.getString("filename", "minha-jornada.csv");
