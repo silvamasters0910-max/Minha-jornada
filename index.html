@@ -689,6 +689,10 @@ syncUpdatedAt:Date.now()
 
 try{
 salvarRegistros(registros);
+const registroConfirmado=carregarRegistros()[dados.data];
+if(!registroValido(registroConfirmado) || registroConfirmado.saida!==saida){
+throw new Error("O registro não foi confirmado no armazenamento local.");
+}
 
 }catch(erro){
 console.error("Erro ao salvar registro:",erro);
@@ -1130,7 +1134,7 @@ minutos(entrada)+jornada+intervalo-saldoAnterior-10
 // impedir que uma gravação antiga termine depois e sobrescreva a nova.
 const configuracao={
 platform:window.Capacitor?.getPlatform?.() || "web",
-appVersion:"1.2.6",
+appVersion:"1.2.7",
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
@@ -1295,7 +1299,7 @@ createdAt:new Date().toISOString()
 atualizarTelaPlano(inicio,fim);
 }
 
-function exportarCSV(){
+async function exportarCSV(){
 const registros=carregarRegistros();
 
 const linhas=[
@@ -1338,17 +1342,29 @@ const arquivo=new Blob(["\uFEFF"+csv],{
 type:"text/csv;charset=utf-8;"
 });
 
-const url=URL.createObjectURL(arquivo);
-const link=document.createElement("a");
-
-link.href=url;
-link.download="minha-jornada.csv";
-
-document.body.appendChild(link);
-link.click();
-link.remove();
-
-setTimeout(()=>URL.revokeObjectURL(url),1000);
+const conteudo="\\uFEFF"+csv;
+const plugin=window.Capacitor?.Plugins?.NativeAlarm;
+try{
+  if(plugin && typeof plugin.exportCsv==="function"){
+    const resultado=await plugin.exportCsv({content:conteudo,filename:"minha-jornada.csv"});
+    $("resultadoRegistro").textContent=
+      "CSV exportado para a pasta Downloads do Android: "+(resultado?.filename||"minha-jornada.csv");
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([conteudo],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="minha-jornada.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+  $("resultadoRegistro").textContent="Exportação CSV solicitada pelo navegador.";
+}catch(erro){
+  console.error("Falha ao exportar CSV:",erro);
+  $("resultadoRegistro").textContent="Falha ao exportar CSV: "+(erro?.message||String(erro));
+  alert("Não foi possível exportar o CSV. "+(erro?.message||String(erro)));
+}
 }
 
 async function ativarAviso(){
