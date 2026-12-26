@@ -17,7 +17,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-const CACHE = "minha-jornada-v10";
+const CACHE = "minha-jornada-v11";
 const FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -100,8 +100,17 @@ messaging.onBackgroundMessage(payload => {
     badge: "./icons/icon-192.png",
     tag: dados.tag || "minha-jornada-aviso",
     renotify: dados.eventType === "alarm",
+    // Android/Chrome usa o som padrão do canal; o PWA não pode impor
+    // ringtone nem áudio contínuo como o despertador nativo.
+    silent: false,
+    vibrate: dados.eventType === "alarm"
+      ? [500, 250, 500, 250, 900]
+      : [250, 150, 250],
+    requireInteraction: dados.eventType === "alarm",
+    timestamp: Date.now(),
     data: {
-      url: dados.url || "./"
+      url: dados.url || "./",
+      eventType: dados.eventType || "notification"
     }
   });
 });
