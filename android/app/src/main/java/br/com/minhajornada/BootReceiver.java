@@ -3,18 +3,15 @@ package br.com.minhajornada;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        SharedPreferences prefs = context.getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE);
-        long at = prefs.getLong("at", 0L);
-        if (at > System.currentTimeMillis()) {
-            try {
-                AlarmScheduler.schedule(context, at);
-            } catch (SecurityException ignored) {
-                // A Activity tenta restaurar quando a permissão for concedida.
-            }
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) ||
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action) ||
+            Intent.ACTION_TIME_CHANGED.equals(action) ||
+            Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            AlarmScheduler.restore(context);
         }
     }
 }
