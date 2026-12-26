@@ -1007,6 +1007,10 @@ minutos(entrada)+jornada+intervalo-saldoAnterior
 const horarioNotificacao=horario(
 minutos(entrada)+jornada+intervalo-saldoAnterior-15
 );
+const minutosAdicional=minutos($("extra").value);
+const saidaComAdicional=horario(
+ minutos(entrada)+jornada+intervalo-saldoAnterior+minutosAdicional
+);
 const horarioAlerta=horario(
 minutos(entrada)+jornada+intervalo-saldoAnterior-10
 );
@@ -1378,7 +1382,10 @@ calcular();
 agendarSalvamentoConfiguracaoPush();
 });
 });
-$("extra").addEventListener("input",calcular);
+$("extra").addEventListener("input",()=>{
+ calcular();
+ agendarSalvamentoConfiguracaoPush();
+});
 
 ["entrada","jornada","intervalo"].forEach(id=>{
 $(id).addEventListener("change",()=>{
