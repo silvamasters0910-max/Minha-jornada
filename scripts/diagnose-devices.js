@@ -23,6 +23,11 @@ async function main() {
       uid: doc.id,
       recordCount: dates.length,
       recordDates: dates.sort(),
+      topLevelFields: Object.keys(data).sort(),
+      recordsType: Array.isArray(data.records) ? "array" : typeof data.records,
+      recordsKeys: data.records && typeof data.records === "object"
+        ? Object.keys(data.records).slice(0, 30)
+        : [],
       recordsUpdatedAt: data.recordsUpdatedAt ?? null,
       syncUpdatedAt: data.syncUpdatedAt ?? null,
       updatedAt: data.updatedAt ?? null,
