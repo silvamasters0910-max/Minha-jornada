@@ -7,9 +7,9 @@ admin.initializeApp({
 const db = admin.firestore();
 const messaging = admin.messaging();
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
-// Janela ampliada para recuperar execuções atrasadas do GitHub Actions.
-// Isso reduz alertas perdidos, mas não garante pontualidade de despertador.
-const JANELA_ENVIO_MINUTOS = 20;
+// Não enviar alertas antigos: tolerância máxima de 4 minutos após o horário-alvo.
+// A rotina roda a cada 5 minutos; uma janela maior enviava notificações fora da regra dos 15/10 minutos.
+const JANELA_ENVIO_MINUTOS = 4;
 const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
 
 function obterHorarioLocal(timezone) {
