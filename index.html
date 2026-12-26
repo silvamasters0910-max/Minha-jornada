@@ -1233,6 +1233,7 @@ $("statusAviso").textContent=
 $("data").addEventListener("change",()=>{
 carregarConfiguracaoDoDia();
 atualizarResumo();
+agendarAlarmeNativo().catch(erro=>console.error("Falha ao reagendar alarme Android:",erro));
 });
 
 $("registrar").addEventListener("click",registrarSaida);
@@ -1245,6 +1246,7 @@ setInterval(verificarAlerta,1000);
 calcular();
 mostrarRegistro();
 atualizarResumo();
+agendarAlarmeNativo().catch(erro=>console.error("Falha ao restaurar alarme Android:",erro));
 iniciarFirebase();
 </script>
 </body>
