@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 admin.initializeApp({ credential: admin.credential.applicationDefault() });
 const db = admin.firestore();
 
-const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DOCUMENT_BYTES = 700 * 1024; // margem conservadora abaixo do limite Firestore de 1 MiB
 
 function validDate(value) {
