@@ -826,6 +826,29 @@ $("statusAviso").textContent=
 }
 }
 
+async function agendarAlarmeNativo(){
+  const plugin=window.Capacitor?.Plugins?.NativeAlarm;
+  if(!plugin || typeof plugin.schedule!=="function"){
+    $("statusAviso").textContent="Alarme nativo disponível somente na versão Android instalada.";
+    return;
+  }
+  const data=$("data").value;
+  if(data!==hojeLocal()) { await plugin.cancel(); return; }
+  const entrada=minutos($("entrada").value);
+  const jornada=minutos($("jornada").value);
+  const intervalo=minutos($("intervalo").value);
+  const saldo=obterSaldoAnterior(data);
+  const alvo=new Date(data+"T00:00:00");
+  alvo.setMinutes(entrada+jornada+intervalo-saldo-10);
+  if(alvo.getTime()<=Date.now()){ await plugin.cancel(); return; }
+  const resultado=await plugin.schedule({at:alvo.getTime()});
+  if(resultado?.scheduled){
+    $("statusAviso").textContent="Alarme Android agendado para "+alvo.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".";
+  }else if(resultado?.permissionRequired){
+    $("statusAviso").textContent="Autorize alarmes e lembretes para o Minha Jornada nas configurações do Android.";
+  }
+}
+
 async function salvarConfiguracaoPush(){
 if(!usuario || !db)return;
 
@@ -1213,7 +1236,7 @@ atualizarResumo();
 
 $("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
-$("pararSom").addEventListener("click",()=>pararAlarme());
+$("pararSom").addEventListener("click",()=>{\npararAlarme();\nwindow.Capacitor?.Plugins?.NativeAlarm?.stop?.().catch(console.error);\n});
 $("exportar").addEventListener("click",exportarCSV);
 
 setInterval(verificarAlerta,1000);
