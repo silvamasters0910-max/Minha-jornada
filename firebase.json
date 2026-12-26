@@ -5,6 +5,8 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
+      "android/**",
+      "capacitor.config.json",
       "**/package*.json",
       ".github/**",
       "gestao-okr/**",
