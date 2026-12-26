@@ -7,9 +7,9 @@ admin.initializeApp({
 const db = admin.firestore();
 const messaging = admin.messaging();
 const TIMEZONE_PADRAO = "America/Sao_Paulo";
-// Tolera atrasos do agendamento gratuito do GitHub Actions.
-// O alerta pode chegar atrasado, mas reduz a chance de ser descartado.
-const JANELA_ENVIO_MINUTOS = 5;
+// Janela ampliada para recuperar execuções atrasadas do GitHub Actions.
+// Isso reduz alertas perdidos, mas não garante pontualidade de despertador.
+const JANELA_ENVIO_MINUTOS = 20;
 const TEMPO_BLOQUEIO_MS = 2 * 60 * 1000;
 
 function obterHorarioLocal(timezone) {
@@ -251,8 +251,11 @@ async function executar() {
       continue;
     }
     for (const alerta of alertas) {
-      if (agora.data !== alerta.dataAlvo) continue;
       const diferenca = agora.minutos - alerta.minutoAlvo;
+      console.log(
+        `Agenda ...${identificadorCurto}: tipo=${alerta.tipo}, alvo=${alerta.dataAlvo} ${String(Math.floor(alerta.minutoAlvo / 60)).padStart(2, "0")}:${String(alerta.minutoAlvo % 60).padStart(2, "0")}, verificação=${agora.data} ${String(Math.floor(agora.minutos / 60)).padStart(2, "0")}:${String(agora.minutos % 60).padStart(2, "0")}, diferença=${diferenca} min.`
+      );
+      if (agora.data !== alerta.dataAlvo) continue;
       if (diferenca < 0 || diferenca > JANELA_ENVIO_MINUTOS) continue;
       alertasEncontrados++;
       const enviado = await enviarNotificacao(documento, dispositivo, alerta);
