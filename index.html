@@ -254,7 +254,8 @@ let messaging = null;
 let registroSW = null;
 let tokenPush = null;
 let avisoAtivo = false;
-let ultimoAviso = "";
+let ultimoAvisoNotificacao = "";
+let ultimoAvisoAlarme = "";
 let configuracaoEditadaPeloUsuario = false;
 let filaSincronizacaoPush = Promise.resolve();
 
@@ -720,20 +721,23 @@ await prepararAudio();
 if(alarmeAtivo)return;
 
 alarmeAtivo=true;
-emitirPulso();
 
-intervaloAlarme=setInterval(()=>{
+// Toque único em três pulsos curtos: não fica repetindo por minutos.
 emitirPulso();
-},1200);
-
-timeoutAlarme=setTimeout(()=>{
-pararAlarme("Alarme sonoro encerrado automaticamente após 2 minutos.");
-},DURACAO_ALARME_MS);
+timeoutAlarme=setTimeout(emitirPulso,500);
+setTimeout(emitirPulso,1000);
+setTimeout(()=>{
+  alarmeAtivo=false;
+  if(contextoAudio && contextoAudio.state==="running"){
+    contextoAudio.suspend().catch(console.error);
+  }
+},1700);
 
 $("statusAviso").textContent=
-"Alarme sonoro ativo por até 2 minutos. Clique em Parar alarme sonoro para interromper antes.";
+"Alarme sonoro acionado. Toque único concluído.";
 
 }catch(erro){
+alarmeAtivo=false;
 $("statusAviso").textContent=
 "Não foi possível iniciar o som. Verifique se o áudio está permitido no navegador.";
 
@@ -799,32 +803,44 @@ function verificarAlerta(){
 if(!avisoAtivo)return;
 
 const data=$("data").value;
-
 if(data!==hojeLocal())return;
 
+const entrada=minutos($("entrada").value);
+const jornada=minutos($("jornada").value);
+const intervalo=minutos($("intervalo").value);
 const saldoAnterior=obterSaldoAnterior(data);
 
-const alvo=calcularDataAlerta(
-data,
-$("entrada").value,
-minutos($("jornada").value),
-minutos($("intervalo").value),
-saldoAnterior
-);
+const saidaPrevista=new Date(data+"T00:00:00");
+saidaPrevista.setMinutes(entrada+jornada+intervalo-saldoAnterior);
 
-const agora=new Date();
-const diferenca=agora.getTime()-alvo.getTime();
-const chave=`${data}-${alvo.getTime()}`;
+const alvoNotificacao=new Date(saidaPrevista.getTime()-15*60000);
+const alvoAlarme=new Date(saidaPrevista.getTime()-10*60000);
+const agora=Date.now();
 
-if(diferenca>=0 && diferenca<60000 && ultimoAviso!==chave){
-ultimoAviso=chave;
+const chaveNotificacao=`${data}-notificacao-${alvoNotificacao.getTime()}`;
+const chaveAlarme=`${data}-alarme-${alvoAlarme.getTime()}`;
 
-// Em primeiro plano, o alarme sonoro local dispara aos 10 minutos.
-// Em segundo plano, o push de alarme é exibido pelo Service Worker.
-iniciarAlarme();
+// Os dois eventos são independentes. O saldo já foi aplicado uma única vez
+// na saída prevista; horas trabalhadas depois não deslocam estes horários.
+if(agora>=alvoNotificacao.getTime() &&
+   agora-alvoNotificacao.getTime()<60000 &&
+   ultimoAvisoNotificacao!==chaveNotificacao){
+  ultimoAvisoNotificacao=chaveNotificacao;
+  exibirNotificacao(
+    "Minha Jornada",
+    "Faltam 15 minutos para sua saída prevista às "+
+      saidaPrevista.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".",
+    chaveNotificacao
+  ).catch(erro=>console.error("Falha na notificação local:",erro));
+}
 
-$("statusAviso").textContent=
-"Alarme de 10 minutos acionado para a saída prevista.";
+if(agora>=alvoAlarme.getTime() &&
+   agora-alvoAlarme.getTime()<60000 &&
+   ultimoAvisoAlarme!==chaveAlarme){
+  ultimoAvisoAlarme=chaveAlarme;
+  iniciarAlarme();
+  $("statusAviso").textContent=
+    "Alarme de 10 minutos acionado para a saída prevista.";
 }
 }
 
