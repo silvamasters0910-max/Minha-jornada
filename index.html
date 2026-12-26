@@ -175,6 +175,11 @@ Dia mais próximo de 10 horas trabalhadas
 <button class="secondary" id="exportar">
 Exportar histórico CSV
 </button>
+
+<button class="secondary" id="exportarBackup">Exportar backup completo (histórico e configurações)</button>
+<button class="secondary" id="importarBackup">Importar backup do aplicativo anterior</button>
+<input id="arquivoBackup" type="file" accept="application/json,.json" hidden>
+<p class="small">A transferência entre o PWA e o aplicativo Android é feita por um arquivo de backup JSON. A importação preserva e combina os registros por data.</p>
 </section>
 
 <section class="card">
@@ -1018,6 +1023,77 @@ createdAt:new Date().toISOString()
 atualizarTelaPlano(inicio,fim);
 }
 
+function exportarBackup(){
+  const backup = {
+    app: "Minha Jornada",
+    format: 1,
+    exportedAt: new Date().toISOString(),
+    registros: carregarRegistros(),
+    configuracoes: {
+      data: $("data").value,
+      entrada: $("entrada").value,
+      jornada: $("jornada").value,
+      intervalo: $("intervalo").value,
+      extra: $("extra").value
+    }
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "minha-jornada-backup.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  $("resultadoRegistro").textContent = "Backup completo exportado. Guarde esse arquivo para importar no aplicativo Android.";
+}
+
+async function importarBackup(arquivo){
+  if(!arquivo) return;
+  let backup;
+  try {
+    backup = JSON.parse(await arquivo.text());
+  } catch {
+    alert("O arquivo selecionado não é um JSON válido.");
+    return;
+  }
+  if(!backup || backup.app !== "Minha Jornada" || backup.format !== 1 ||
+     !backup.registros || typeof backup.registros !== "object" || Array.isArray(backup.registros)){
+    alert("Este arquivo não é um backup válido do Minha Jornada.");
+    return;
+  }
+  const importados = Object.values(backup.registros).filter(registroValido);
+  if(importados.length === 0){
+    alert("O backup não contém registros diários válidos.");
+    return;
+  }
+  const atuais = carregarRegistros();
+  const combinados = {...atuais};
+  for(const registro of importados) combinados[registro.data] = registro;
+  try {
+    salvarRegistros(combinados);
+  } catch(erro) {
+    console.error("Falha ao importar backup:", erro);
+    alert("Não foi possível gravar os registros importados neste aparelho.");
+    return;
+  }
+  const cfg = backup.configuracoes || {};
+  if(typeof cfg.entrada === "string" && /^\\d{2}:\\d{2}$/.test(cfg.entrada)) $("entrada").value = cfg.entrada;
+  if(typeof cfg.jornada === "string" && /^\\d{2}:\\d{2}$/.test(cfg.jornada)) $("jornada").value = cfg.jornada;
+  if(typeof cfg.intervalo === "string" && /^\\d{2}:\\d{2}$/.test(cfg.intervalo)) $("intervalo").value = cfg.intervalo;
+  if(typeof cfg.extra === "string" && /^\\d{2}:\\d{2}$/.test(cfg.extra)) $("extra").value = cfg.extra;
+  if(typeof cfg.data === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.data)) $("data").value = cfg.data;
+  configuracaoEditadaPeloUsuario = true;
+  carregarConfiguracaoDoDia();
+  atualizarResumo();
+  calcular();
+  await agendarAlarmeNativo().catch(console.error);
+  if(avisoAtivo) await salvarConfiguracaoPush().catch(console.error);
+  $("resultadoRegistro").textContent = importados.length + " registro(s) importado(s). Total no aparelho: " + Object.values(carregarRegistros()).filter(registroValido).length + ".";
+  alert(importados.length + " registro(s) importado(s) com sucesso. O histórico foi atualizado.");
+}
+
 function exportarCSV(){
 const registros=carregarRegistros();
 
@@ -1239,6 +1315,13 @@ $("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
 $("pararSom").addEventListener("click",()=>{\npararAlarme();\nwindow.Capacitor?.Plugins?.NativeAlarm?.stop?.().catch(console.error);\n});
 $("exportar").addEventListener("click",exportarCSV);
+$("exportarBackup").addEventListener("click",exportarBackup);
+$("importarBackup").addEventListener("click",()=>$("arquivoBackup").click());
+$("arquivoBackup").addEventListener("change",async evento=>{
+  const arquivo=evento.target.files?.[0];
+  await importarBackup(arquivo);
+  evento.target.value="";
+});
 
 setInterval(verificarAlerta,1000);
 
