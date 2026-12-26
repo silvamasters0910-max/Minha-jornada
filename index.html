@@ -209,6 +209,61 @@ Recomenda-se exportar o CSV periodicamente.
 
 </div>
 
+<script>
+/* Núcleo local de cálculo: não depende do carregamento dos módulos Firebase.
+   Mantém a tela de cálculo funcional mesmo sem rede ou se o CDN estiver indisponível. */
+(function(){
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const min = value => {
+    if (!/^\\d{2}:\\d{2}$/.test(value || "")) return 0;
+    const [h,m] = value.split(":").map(Number);
+    return h <= 23 && m <= 59 ? h*60+m : 0;
+  };
+  const clock = value => {
+    value = ((value % 1440) + 1440) % 1440;
+    return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");
+  };
+  const signed = value => {
+    const sign = value < 0 ? "-" : value > 0 ? "+" : "";
+    value = Math.abs(Math.trunc(value));
+    return sign + String(Math.floor(value/60)).padStart(2,"0")+"h"+String(value%60).padStart(2,"0");
+  };
+  function calc(){
+    const date = byId("data").value;
+    const entry = min(byId("entrada").value);
+    const journey = min(byId("jornada").value);
+    const interval = min(byId("intervalo").value);
+    const extra = min(byId("extra").value);
+    let balance = 0;
+    try {
+      const records = JSON.parse(localStorage.getItem("minhaJornada_registros_v1") || "{}");
+      for (const record of Object.values(records || {})) {
+        if (!record || typeof record !== "object" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(record.data || "") || record.data >= date) continue;
+        const worked = Number(record.trabalhadas), daily = Number(record.jornada);
+        if (Number.isFinite(worked) && Number.isFinite(daily)) balance += worked-daily;
+      }
+    } catch (error) { console.warn("Histórico local indisponível para cálculo de saldo:", error); }
+    const normal = entry + journey + interval - balance;
+    byId("saldoAcumulado").textContent = signed(balance);
+    byId("saidaNormal").textContent = clock(normal);
+    byId("saidaMaxima").textContent = clock(normal+extra);
+    byId("horarioNotificacao").textContent = clock(normal-15);
+    byId("horarioAlerta").textContent = clock(normal-10);
+  }
+  function localToday(){
+    const now = new Date();
+    return now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+  }
+  if (!byId("data").value) byId("data").value = localToday();
+  ["data","entrada","jornada","intervalo","extra"].forEach(id => {
+    byId(id).addEventListener("input", calc);
+    byId(id).addEventListener("change", calc);
+  });
+  calc();
+  window.addEventListener("pageshow", calc);
+})();
+</script>
 <script type="module">
 "use strict";
 
