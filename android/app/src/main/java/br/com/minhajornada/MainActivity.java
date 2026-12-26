@@ -25,7 +25,6 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         // Ao voltar da tela "Alarmes e lembretes", restaura o alarme
         // que ficou salvo antes de o Android solicitar a autorização.
-        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         long at = getSharedPreferences("minha_jornada_alarm", Context.MODE_PRIVATE)
             .getLong("at", 0L);
         if (at > System.currentTimeMillis() && AlarmScheduler.canSchedule(this)) {
