@@ -1,0 +1,34 @@
+name: Diagnosticar instalações Minha Jornada
+
+on:
+  push:
+    paths:
+      - ".github/workflows/diagnose-devices.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Configurar credencial Firebase Admin
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::O segredo FIREBASE_SERVICE_ACCOUNT não está configurado."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Listar instalações e quantidade de registros (sem alterar dados)
+        run: node scripts/diagnose-devices.js
