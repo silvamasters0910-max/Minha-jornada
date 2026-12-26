@@ -16,7 +16,8 @@ public class NativeAlarmPlugin extends Plugin {
     public void scheduleBoth(PluginCall call) {
         long notificationAt = call.getLong("notificationAt", 0L);
         long alarmAt = call.getLong("alarmAt", 0L);
-        if (notificationAt <= System.currentTimeMillis() || alarmAt <= notificationAt) {
+        if (alarmAt <= System.currentTimeMillis() ||
+            (notificationAt > 0L && alarmAt <= notificationAt)) {
             call.reject("Horários inválidos ou já ultrapassados.");
             return;
         }
