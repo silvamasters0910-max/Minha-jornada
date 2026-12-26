@@ -1079,11 +1079,11 @@ async function importarBackup(arquivo){
     return;
   }
   const cfg = backup.configuracoes || {};
-  if(typeof cfg.entrada === "string" && /^\\d{2}:\\d{2}$/.test(cfg.entrada)) $("entrada").value = cfg.entrada;
-  if(typeof cfg.jornada === "string" && /^\\d{2}:\\d{2}$/.test(cfg.jornada)) $("jornada").value = cfg.jornada;
-  if(typeof cfg.intervalo === "string" && /^\\d{2}:\\d{2}$/.test(cfg.intervalo)) $("intervalo").value = cfg.intervalo;
-  if(typeof cfg.extra === "string" && /^\\d{2}:\\d{2}$/.test(cfg.extra)) $("extra").value = cfg.extra;
-  if(typeof cfg.data === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.data)) $("data").value = cfg.data;
+  if(typeof cfg.entrada === "string" && /^\d{2}:\d{2}$/.test(cfg.entrada)) $("entrada").value = cfg.entrada;
+  if(typeof cfg.jornada === "string" && /^\d{2}:\d{2}$/.test(cfg.jornada)) $("jornada").value = cfg.jornada;
+  if(typeof cfg.intervalo === "string" && /^\d{2}:\d{2}$/.test(cfg.intervalo)) $("intervalo").value = cfg.intervalo;
+  if(typeof cfg.extra === "string" && /^\d{2}:\d{2}$/.test(cfg.extra)) $("extra").value = cfg.extra;
+  if(typeof cfg.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(cfg.data)) $("data").value = cfg.data;
   configuracaoEditadaPeloUsuario = true;
   carregarConfiguracaoDoDia();
   atualizarResumo();
