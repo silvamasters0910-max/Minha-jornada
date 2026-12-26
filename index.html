@@ -258,6 +258,7 @@ let ultimoAvisoNotificacao = "";
 let ultimoAvisoAlarme = "";
 let configuracaoEditadaPeloUsuario = false;
 let filaSincronizacaoPush = Promise.resolve();
+let temporizadorConfiguracaoPush = null;
 let sincronizacaoHistoricoAtiva = false;
 let sincronizacaoHistoricoInicializada = false;
 let filaHistoricoFirebase = Promise.resolve();
@@ -1022,6 +1023,8 @@ adjustedExit:saidaAjustada,
 notificationTime:horarioNotificacao,
 alarmTime:horarioAlerta,
 alertTime:horarioAlerta,
+extraMinutes:minutosAdicional,
+additionalExit:saidaComAdicional,
 enabled:true,
 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
 updatedAt:new Date().toISOString()
@@ -1031,14 +1034,30 @@ const referencia=doc(db,"devices",usuario.uid);
 const operacao=filaSincronizacaoPush.catch(()=>{}).then(async()=>{
 const existente=await getDoc(referencia);
 const dadosExistentes=existente.exists()?existente.data():{};
-const tokenAtual=tokenPush || dadosExistentes.token;
-if(!tokenAtual)return;
-await setDoc(referencia,{...configuracao,token:tokenAtual},{merge:true});
+const tokenAtual=tokenPush || dadosExistentes.token || null;
+const dadosParaGravar=tokenAtual
+?{...configuracao,token:tokenAtual}
+:configuracao;
+// A configuração da jornada deve ser gravada mesmo sem token FCM.
+// O token é necessário para push, não para persistir os horários.
+await setDoc(referencia,dadosParaGravar,{merge:true});
 });
 
 filaSincronizacaoPush=operacao;
 await operacao;
-console.log("Configuração da jornada sincronizada com o Firebase:",configuracao);
+console.log("Configuração da jornada gravada no Firebase:",configuracao);
+$("statusAviso").textContent="Horários da jornada gravados no Firebase.";
+}
+
+function agendarSalvamentoConfiguracaoPush(){
+ if(temporizadorConfiguracaoPush)clearTimeout(temporizadorConfiguracaoPush);
+ temporizadorConfiguracaoPush=setTimeout(()=>{
+   temporizadorConfiguracaoPush=null;
+   salvarConfiguracaoPush().catch(erro=>{
+     console.error("Erro ao salvar horários no Firebase:",erro);
+     $("statusAviso").textContent="Falha ao gravar os horários no Firebase. Os cálculos locais continuam disponíveis.";
+   });
+ },500);
 }
 
 async function sincronizarConfiguracaoPush(){
@@ -1356,6 +1375,7 @@ $("saidaReal").value="";
 $(id).addEventListener("input",()=>{
 configuracaoEditadaPeloUsuario=true;
 calcular();
+agendarSalvamentoConfiguracaoPush();
 });
 });
 $("extra").addEventListener("input",calcular);
