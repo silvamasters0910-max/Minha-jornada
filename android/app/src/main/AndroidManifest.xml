@@ -13,6 +13,7 @@
         <receiver android:name=".BootReceiver" android:enabled="true" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter>
         </receiver>
+        <receiver android:name=".AlarmStopReceiver" android:exported="false"/>
         <service android:name=".AlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
     </application>
 </manifest>
