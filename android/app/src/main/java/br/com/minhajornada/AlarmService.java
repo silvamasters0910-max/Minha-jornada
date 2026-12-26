@@ -13,12 +13,16 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.core.app.NotificationCompat;
 
 public class AlarmService extends Service {
     private static final String CHANNEL = "minha_jornada_alarm_v2";
     private Ringtone ringtone;
     private PowerManager.WakeLock wakeLock;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable stopAfterAlarm = this::stopSelf;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -57,6 +61,8 @@ public class AlarmService extends Service {
             if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(false);
             ringtone.play();
         }
+        // O alarme toca uma única vez e o serviço encerra automaticamente.
+        handler.postDelayed(stopAfterAlarm, 30000L);
     }
 
     private void createChannel() {
@@ -77,6 +83,7 @@ public class AlarmService extends Service {
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(stopAfterAlarm);
         if (ringtone != null && ringtone.isPlaying()) ringtone.stop();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
