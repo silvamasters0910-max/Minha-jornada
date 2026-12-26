@@ -1,12 +1,8 @@
 name: Notificações Minha Jornada
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "send-notifications.js"
-      - ".github/workflows/notifications.yml"
-      - "package.json"
+  # A rotina de envio não pode executar em commits: isso disparava alertas atrasados
+  # sempre que o código era atualizado. O envio ocorre apenas pelo agendamento.
   schedule:
     # Executa a cada 5 minutos, deslocado dos minutos cheios para reduzir atrasos de agendamento.
     - cron: "2-59/5 * * * *"
