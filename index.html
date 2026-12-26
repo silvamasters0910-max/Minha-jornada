@@ -218,7 +218,7 @@ import { getAuth, signInAnonymously } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 import {
-getFirestore, doc, setDoc, getDoc
+getFirestore, doc, setDoc, getDoc, onSnapshot
 } from
 "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -258,6 +258,11 @@ let ultimoAvisoNotificacao = "";
 let ultimoAvisoAlarme = "";
 let configuracaoEditadaPeloUsuario = false;
 let filaSincronizacaoPush = Promise.resolve();
+let sincronizacaoHistoricoAtiva = false;
+let sincronizacaoHistoricoInicializada = false;
+let filaHistoricoFirebase = Promise.resolve();
+let temporizadorHistoricoFirebase = null;
+let atualizandoHistoricoRemoto = false;
 
 let contextoAudio = null;
 let intervaloAlarme = null;
@@ -321,6 +326,119 @@ return {};
 
 function salvarRegistros(registros){
 localStorage.setItem(CHAVE,JSON.stringify(registros));
+if(sincronizacaoHistoricoAtiva && !atualizandoHistoricoRemoto){
+agendarGravacaoHistoricoFirebase(registros);
+}
+}
+
+function timestampRegistro(registro){
+const valor=Number(registro?.syncUpdatedAt)||0;
+return Number.isFinite(valor)?valor:0;
+}
+
+function registrosIguais(a,b){
+return JSON.stringify(a)===JSON.stringify(b);
+}
+
+function combinarHistoricos(local,remoto){
+const combinado={};
+const datas=new Set([...Object.keys(local||{}),...Object.keys(remoto||{})]);
+let localVenceu=false;
+let remotoVenceu=false;
+
+for(const data of datas){
+const l=local?.[data];
+const r=remoto?.[data];
+if(!l && r){combinado[data]=r;remotoVenceu=true;continue;}
+if(l && !r){combinado[data]=l;localVenceu=true;continue;}
+if(!l || !r)continue;
+
+const tl=timestampRegistro(l);
+const tr=timestampRegistro(r);
+if(tl>=tr){
+combinado[data]=l;
+if(!registrosIguais(l,r))localVenceu=true;
+}else{
+combinado[data]=r;
+remotoVenceu=true;
+}
+}
+return {registros:combinado,localVenceu,remotoVenceu};
+}
+
+function agendarGravacaoHistoricoFirebase(registros=carregarRegistros()){
+if(!db || !usuario || !sincronizacaoHistoricoAtiva)return;
+if(temporizadorHistoricoFirebase)clearTimeout(temporizadorHistoricoFirebase);
+const copia=JSON.parse(JSON.stringify(registros));
+temporizadorHistoricoFirebase=setTimeout(()=>{
+temporizadorHistoricoFirebase=null;
+const referencia=doc(db,"devices",usuario.uid);
+const operacao=filaHistoricoFirebase.catch(()=>{}).then(()=>setDoc(referencia,{
+records:copia,
+recordsUpdatedAt:Date.now()
+},{merge:true}));
+filaHistoricoFirebase=operacao;
+operacao.then(()=>{
+$("statusAviso").textContent="Histórico salvo neste aparelho e sincronizado com o Firebase.";
+}).catch(erro=>{
+console.error("Falha ao sincronizar histórico com o Firebase:",erro);
+$("statusAviso").textContent="Histórico preservado neste aparelho, mas a sincronização com o Firebase falhou.";
+});
+},350);
+}
+
+async function iniciarSincronizacaoHistorico(){
+if(!db || !usuario || sincronizacaoHistoricoInicializada)return;
+sincronizacaoHistoricoInicializada=true;
+const referencia=doc(db,"devices",usuario.uid);
+
+try{
+const snapshot=await getDoc(referencia);
+const remoto=snapshot.exists() && snapshot.data().records &&
+typeof snapshot.data().records==="object"
+?snapshot.data().records:{};
+const local=carregarRegistros();
+const mesclado=combinarHistoricos(local,remoto);
+
+atualizandoHistoricoRemoto=true;
+salvarRegistros(mesclado.registros);
+atualizandoHistoricoRemoto=false;
+sincronizacaoHistoricoAtiva=true;
+
+// Migra automaticamente o histórico que já existia apenas no aparelho.
+if(mesclado.localVenceu || !snapshot.exists() || !snapshot.data().records){
+agendarGravacaoHistoricoFirebase(mesclado.registros);
+}
+
+onSnapshot(referencia,(atual)=>{
+if(!atual.exists())return;
+const dados=atual.data();
+const historicoRemoto=dados.records && typeof dados.records==="object"
+?dados.records:{};
+const historicoLocal=carregarRegistros();
+const resultado=combinarHistoricos(historicoLocal,historicoRemoto);
+
+if(!registrosIguais(historicoLocal,resultado.registros)){
+atualizandoHistoricoRemoto=true;
+salvarRegistros(resultado.registros);
+atualizandoHistoricoRemoto=false;
+mostrarRegistro();
+atualizarResumo();
+calcular();
+}
+if(resultado.localVenceu){
+agendarGravacaoHistoricoFirebase(resultado.registros);
+}
+},erro=>{
+console.error("Erro no acompanhamento em tempo real do histórico:",erro);
+$("statusAviso").textContent="Não foi possível acompanhar atualizações do histórico no Firebase. Os dados locais continuam preservados.";
+});
+}catch(erro){
+sincronizacaoHistoricoInicializada=false;
+sincronizacaoHistoricoAtiva=false;
+console.error("Falha ao iniciar sincronização do histórico:",erro);
+$("statusAviso").textContent="Histórico mantido neste aparelho. Falha ao conectar a sincronização em nuvem.";
+}
 }
 
 function registroValido(r){
@@ -468,7 +586,8 @@ jornada:dados.jornada,
 intervalo:dados.intervalo,
 saida:saida,
 trabalhadas:trabalhadas,
-extras:extras
+extras:extras,
+syncUpdatedAt:Date.now()
 };
 
 try{
@@ -1150,6 +1269,9 @@ db=getFirestore(appFirebase);
 const credencial=await signInAnonymously(auth);
 usuario=credencial.user;
 $("idDispositivo").textContent="Identificador deste aparelho: "+usuario.uid;
+
+// Inicia o espelhamento do histórico sem apagar nem substituir os dados locais.
+await iniciarSincronizacaoHistorico();
 
 try{
 registroSW=await navigator.serviceWorker.register("./sw.js");
