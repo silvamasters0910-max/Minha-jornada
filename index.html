@@ -266,6 +266,8 @@ Recomenda-se exportar o CSV periodicamente.
 })();
 </script>
 <script type="module">
+import { registerPlugin } from "./capacitor-core/index.js";
+const NativeAlarm = registerPlugin("NativeAlarm");
 "use strict";
 
 import { initializeApp } from
@@ -1071,7 +1073,7 @@ if(agora>=alvoAlarme.getTime() &&
 
 async function agendarAlarmeNativo(){
   const status=$("statusAndroid");
-  const plugin=window.Capacitor?.Plugins?.NativeAlarm;
+  const plugin=NativeAlarm;
   if(!plugin || typeof plugin.schedule!=="function"){
     status.textContent="ERRO: módulo de alarme nativo não carregado nesta instalação. Reinstale a versão Android mais recente.";
     return;
@@ -1145,7 +1147,7 @@ minutos(entrada)+jornada+intervalo-saldoAnterior-10
 // impedir que uma gravação antiga termine depois e sobrescreva a nova.
 const configuracao={
 platform:window.Capacitor?.getPlatform?.() || "web",
-appVersion:"1.2.7",
+appVersion:"1.2.8",
 entry:entrada,
 jornadaMinutes:jornada,
 intervalMinutes:intervalo,
@@ -1354,7 +1356,7 @@ type:"text/csv;charset=utf-8;"
 });
 
 const conteudo="\uFEFF"+csv;
-const plugin=window.Capacitor?.Plugins?.NativeAlarm;
+const plugin=NativeAlarm;
 try{
   if(plugin && typeof plugin.exportCsv==="function"){
     const resultado=await plugin.exportCsv({content:conteudo,filename:"minha-jornada.csv"});
@@ -1380,7 +1382,7 @@ try{
 
 async function ativarAviso(){
 try{
-  const plugin=window.Capacitor?.Plugins?.NativeAlarm;
+  const plugin=NativeAlarm;
 
   // No APK Android, notificações e alarme são agendados pelo Android.
   // Firebase Messaging/Service Worker não são pré-requisitos para alertas locais.
@@ -1560,7 +1562,7 @@ $("registrar").addEventListener("click",registrarSaida);
 $("ativarAviso").addEventListener("click",ativarAviso);
 $("pararSom").addEventListener("click",()=>{
 pararAlarme();
-window.Capacitor?.Plugins?.NativeAlarm?.stop?.().catch(console.error);
+NativeAlarm.stop().catch(console.error);
 });
 $("exportar").addEventListener("click",exportarCSV);
 
