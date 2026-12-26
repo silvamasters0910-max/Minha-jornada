@@ -1,0 +1,52 @@
+name: Migrar histórico Minha Jornada
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_uid:
+        description: "UID anônimo do PWA antigo (origem)"
+        required: true
+        type: string
+      target_uid:
+        description: "UID anônimo do Android (destino)"
+        required: true
+        type: string
+      confirmation:
+        description: "Digite MIGRAR_HISTORICO para confirmar"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minha-jornada-migracao-historico
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmation == 'MIGRAR_HISTORICO' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Configurar credencial Firebase Admin
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::O segredo FIREBASE_SERVICE_ACCOUNT não está configurado."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Migrar e conferir histórico sem apagar a origem
+        env:
+          SOURCE_UID: ${{ inputs.source_uid }}
+          TARGET_UID: ${{ inputs.target_uid }}
+        run: node scripts/migrate-history.js
