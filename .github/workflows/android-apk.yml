@@ -46,7 +46,8 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           mkdir -p www/capacitor-core
-          cp -R node_modules/@capacitor/core/dist/esm/. www/capacitor-core/
+          test -f node_modules/@capacitor/core/dist/index.js
+          cp -R node_modules/@capacitor/core/dist/. www/capacitor-core/
           cp manifest.webmanifest www/manifest.webmanifest
           cp sw.js www/sw.js
           if [ -d icons ]; then cp -R icons www/icons; fi
